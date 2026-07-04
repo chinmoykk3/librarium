@@ -352,7 +352,7 @@ This project is licensed under the MIT License.
 **Chinmoy Kalita**
 
 - 🌐 GitHub: https://github.com/chinmoykk3
-- 📧 Email: your-email@example.com
+- 📧 Email: your-chinmoykk3@gmail.com
 - 📍 Assam, India
 
 ---
