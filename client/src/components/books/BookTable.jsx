@@ -1,4 +1,4 @@
-function BookTable({ books }) {
+function BookTable({ books, onEdit }) {
   return (
     <div className="bg-[#111827] rounded-2xl overflow-hidden shadow-lg">
       <table className="w-full text-white">
@@ -37,7 +37,10 @@ function BookTable({ books }) {
                 <td className="p-4 text-center">{book.available}</td>
 
                 <td className="p-4 text-center space-x-2">
-                  <button className="bg-yellow-500 px-3 py-1 rounded">
+                  <button
+                    onClick={() => onEdit(book)}
+                    className="bg-yellow-500 hover:bg-yellow-600 px-3 py-1 rounded text-white"
+                  >
                     Edit
                   </button>
 
