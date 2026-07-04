@@ -1,8 +1,6 @@
 const db = require("../config/db");
 
-// ===============================
 // Get All Members
-// ===============================
 exports.getMembers = async (req, res) => {
   try {
     const [members] = await db.query(
@@ -19,9 +17,7 @@ exports.getMembers = async (req, res) => {
   }
 };
 
-// ===============================
 // Get Single Member
-// ===============================
 exports.getMember = async (req, res) => {
   try {
     const { id } = req.params;
@@ -42,14 +38,12 @@ exports.getMember = async (req, res) => {
     console.error(err);
 
     res.status(500).json({
-      message: "Failed to fetch member",
+      message: "Failed",
     });
   }
 };
 
-// ===============================
 // Add Member
-// ===============================
 exports.addMember = async (req, res) => {
   try {
     const {
@@ -72,7 +66,7 @@ exports.addMember = async (req, res) => {
         membership_type,
         join_date
       )
-      VALUES (?,?,?,?,?,?)
+      VALUES (?, ?, ?, ?, ?, ?)
       `,
       [
         full_name,
@@ -85,21 +79,18 @@ exports.addMember = async (req, res) => {
     );
 
     res.json({
-      success: true,
       message: "Member Added Successfully",
     });
   } catch (err) {
     console.error(err);
 
     res.status(500).json({
-      message: "Failed to add member",
+      message: "Failed",
     });
   }
 };
 
-// ===============================
 // Update Member
-// ===============================
 exports.updateMember = async (req, res) => {
   try {
     const { id } = req.params;
@@ -115,14 +106,13 @@ exports.updateMember = async (req, res) => {
 
     await db.query(
       `
-      UPDATE members
-      SET
-        full_name=?,
-        email=?,
-        phone=?,
-        address=?,
-        membership_type=?,
-        join_date=?
+      UPDATE members SET
+      full_name=?,
+      email=?,
+      phone=?,
+      address=?,
+      membership_type=?,
+      join_date=?
       WHERE id=?
       `,
       [
@@ -137,21 +127,18 @@ exports.updateMember = async (req, res) => {
     );
 
     res.json({
-      success: true,
-      message: "Member Updated Successfully",
+      message: "Member Updated",
     });
   } catch (err) {
     console.error(err);
 
     res.status(500).json({
-      message: "Failed to update member",
+      message: "Update Failed",
     });
   }
 };
 
-// ===============================
 // Delete Member
-// ===============================
 exports.deleteMember = async (req, res) => {
   try {
     const { id } = req.params;
@@ -162,14 +149,13 @@ exports.deleteMember = async (req, res) => {
     );
 
     res.json({
-      success: true,
-      message: "Member Deleted Successfully",
+      message: "Member Deleted",
     });
   } catch (err) {
     console.error(err);
 
     res.status(500).json({
-      message: "Failed to delete member",
+      message: "Delete Failed",
     });
   }
 };

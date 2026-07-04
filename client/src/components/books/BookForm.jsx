@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { addBook, updateBook } from "../../services/bookService";
+import { toast } from "react-toastify";
 
 function BookForm({ book, onSuccess }) {
   const [form, setForm] = useState({
@@ -15,6 +16,7 @@ function BookForm({ book, onSuccess }) {
 
   useEffect(() => {
     if (book) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setForm({
         title: book.title || "",
         author: book.author || "",
@@ -61,16 +63,17 @@ function BookForm({ book, onSuccess }) {
       if (book) {
         data.append("available", book.available);
         await updateBook(book.id, data);
-        alert("Book Updated Successfully");
+        toast.success("Book Updated Successfully");
       } else {
         await addBook(data);
-        alert("Book Added Successfully");
+
+        toast.success("Book Added Successfully");
       }
 
       onSuccess();
     } catch (err) {
       console.error(err);
-      alert("Something went wrong");
+      toast.error("Something went wrong");
     }
   };
 
