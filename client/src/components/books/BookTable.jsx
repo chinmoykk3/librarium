@@ -1,63 +1,53 @@
-import { FaEdit, FaTrash } from "react-icons/fa";
-
-function BookTable({ books, onEdit, onDelete }) {
+function BookTable({ books }) {
   return (
-    <div className="bg-[#111827] rounded-2xl overflow-hidden">
-      <table className="w-full">
-        <thead className="bg-cyan-600">
+    <div className="bg-[#111827] rounded-2xl overflow-hidden shadow-lg">
+      <table className="w-full text-white">
+        <thead className="bg-[#1F2937]">
           <tr>
-            <th className="p-4 text-left">Image</th>
-
             <th className="p-4 text-left">Title</th>
-
             <th className="p-4 text-left">Author</th>
-
             <th className="p-4 text-left">Category</th>
-
-            <th className="p-4 text-left">Available</th>
-
-            <th className="p-4 text-center">Action</th>
+            <th className="p-4 text-center">Quantity</th>
+            <th className="p-4 text-center">Available</th>
+            <th className="p-4 text-center">Actions</th>
           </tr>
         </thead>
 
         <tbody>
-          {books.map((book) => (
-            <tr key={book.id} className="border-b border-gray-700">
-              <td className="p-4">
-                <img
-                  src={`http://localhost:5000/uploads/${book.image}`}
-                  alt=""
-                  className="w-16 h-20 object-cover rounded"
-                />
-              </td>
-
-              <td className="p-4">{book.title}</td>
-
-              <td className="p-4">{book.author}</td>
-
-              <td className="p-4">{book.category}</td>
-
-              <td className="p-4">{book.available}</td>
-
-              <td className="p-4">
-                <div className="flex gap-3 justify-center">
-                  <button
-                    onClick={() => onEdit(book)}
-                    className="text-cyan-400"
-                  >
-                    <FaEdit />
-                  </button>
-
-                  <button
-                    onClick={() => onDelete(book.id)}
-                    className="text-red-500"
-                  >
-                    <FaTrash />
-                  </button>
-                </div>
+          {books.length === 0 ? (
+            <tr>
+              <td colSpan="6" className="text-center p-8 text-gray-400">
+                No books found
               </td>
             </tr>
-          ))}
+          ) : (
+            books.map((book) => (
+              <tr
+                key={book.id}
+                className="border-t border-gray-700 hover:bg-[#1F2937]"
+              >
+                <td className="p-4">{book.title}</td>
+
+                <td className="p-4">{book.author}</td>
+
+                <td className="p-4">{book.category}</td>
+
+                <td className="p-4 text-center">{book.quantity}</td>
+
+                <td className="p-4 text-center">{book.available}</td>
+
+                <td className="p-4 text-center space-x-2">
+                  <button className="bg-yellow-500 px-3 py-1 rounded">
+                    Edit
+                  </button>
+
+                  <button className="bg-red-600 px-3 py-1 rounded">
+                    Delete
+                  </button>
+                </td>
+              </tr>
+            ))
+          )}
         </tbody>
       </table>
     </div>

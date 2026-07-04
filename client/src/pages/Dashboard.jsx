@@ -15,6 +15,7 @@ function Dashboard() {
   });
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/immutability
     fetchDashboard();
   }, []);
 

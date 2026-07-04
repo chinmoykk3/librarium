@@ -10,6 +10,7 @@ function Books() {
   const [books, setBooks] = useState([]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/immutability
     loadBooks();
   }, []);
 
