@@ -13,10 +13,7 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 // Upload Folder
-app.use(
-  "/uploads",
-  express.static(path.join(__dirname, "src/uploads"))
-);
+app.use("/uploads", express.static(path.join(__dirname, "src/uploads")));
 
 // Routes
 app.use("/api/auth", require("./src/routes/authRoutes"));
@@ -24,6 +21,7 @@ app.use("/api/books", require("./src/routes/bookRoutes"));
 app.use("/api/members", require("./src/routes/memberRoutes"));
 app.use("/api/borrowings", require("./src/routes/borrowRoutes"));
 app.use("/api/dashboard", require("./src/routes/dashboardRoutes"));
+app.use("/api/reports", require("./src/routes/reportRoutes"));
 
 // Home
 app.get("/", (req, res) => {

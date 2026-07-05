@@ -7,6 +7,7 @@ import Members from "./pages/Members";
 import Borrowings from "./pages/Borrowings";
 
 import PrivateRoute from "./routes/PrivateRoute";
+import Reports from "./pages/Reports";
 
 function App() {
   return (
@@ -23,7 +24,7 @@ function App() {
           </PrivateRoute>
         }
       />
-
+      <Route path="/reports" element={<Reports />} />
       {/* Books */}
       <Route
         path="/books"
