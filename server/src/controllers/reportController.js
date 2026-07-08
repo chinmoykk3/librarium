@@ -1,81 +1,71 @@
 const db = require("../config/db");
 
-// ============================
-// Books Report
-// ============================
-exports.getBooksReport = async (req, res) => {
+exports.getReports = async (req, res) => {
   try {
-    const [books] = await db.query(`
-      SELECT
-        title,
-        author,
-        category,
-        quantity,
-        available
-      FROM books
-      ORDER BY title
-    `);
+    const [[books]] = await db.query("SELECT COUNT(*) totalBooks FROM books");
 
-    res.json(books);
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({
-      message: "Failed to fetch books report",
-    });
-  }
-};
+    const [[members]] = await db.query(
+      "SELECT COUNT(*) totalMembers FROM members",
+    );
 
-// ============================
-// Members Report
-// ============================
-exports.getMembersReport = async (req, res) => {
-  try {
-    const [members] = await db.query(`
-      SELECT
-        full_name,
-        email,
-        phone,
-        membership_type,
-        join_date
-      FROM members
-      ORDER BY full_name
-    `);
+    const [[issued]] = await db.query(
+      "SELECT COUNT(*) issuedBooks FROM borrowings WHERE status='Issued'",
+    );
 
-    res.json(members);
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({
-      message: "Failed to fetch members report",
-    });
-  }
-};
+    const [[returned]] = await db.query(
+      "SELECT COUNT(*) returnedBooks FROM borrowings WHERE status='Returned'",
+    );
 
-// ============================
-// Borrowings Report
-// ============================
-exports.getBorrowingsReport = async (req, res) => {
-  try {
-    const [borrowings] = await db.query(`
-      SELECT
-        books.title,
-        members.full_name,
-        borrowings.issue_date,
-        borrowings.due_date,
-        borrowings.return_date,
-        borrowings.status
+    const [[overdue]] = await db.query(`
+      SELECT COUNT(*) overdueBooks
       FROM borrowings
-      JOIN books
-        ON books.id = borrowings.book_id
-      JOIN members
-        ON members.id = borrowings.member_id
-      ORDER BY borrowings.id DESC
+      WHERE status='Issued'
+      AND due_date < CURDATE()
     `);
 
-    res.json(borrowings);
+    const [[categories]] = await db.query(
+      "SELECT COUNT(DISTINCT category) totalCategories FROM books",
+    );
+
+    // Books by Category
+    const [categoryData] = await db.query(`
+      SELECT category, COUNT(*) value
+      FROM books
+      GROUP BY category
+      ORDER BY value DESC
+    `);
+
+    // Borrowings Per Month
+    const [monthlyBorrowings] = await db.query(`
+SELECT
+    DATE_FORMAT(issue_date,'%b') AS month,
+    COUNT(*) AS total
+FROM borrowings
+GROUP BY
+    YEAR(issue_date),
+    MONTH(issue_date),
+    DATE_FORMAT(issue_date,'%b')
+ORDER BY
+    YEAR(issue_date),
+    MONTH(issue_date)
+`);
+
+    res.json({
+      totalBooks: books.totalBooks,
+      totalMembers: members.totalMembers,
+      issuedBooks: issued.issuedBooks,
+      returnedBooks: returned.returnedBooks,
+      overdueBooks: overdue.overdueBooks,
+      totalCategories: categories.totalCategories,
+
+      categoryData,
+      monthlyBorrowings,
+    });
   } catch (err) {
-    console.error(err);
+    console.log(err);
+
     res.status(500).json({
-      message: "Failed to fetch borrowings report",
+      message: "Failed to load reports",
     });
   }
 };

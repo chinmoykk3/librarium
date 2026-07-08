@@ -15,6 +15,7 @@
     "framer-motion": "^12.42.2",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.8",
+    "lucide-react": "^1.23.0",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "react-hook-form": "^7.80.0",
@@ -24,7 +25,7 @@
     "react-router-dom": "^7.18.1",
     "react-select": "^5.10.2",
     "react-toastify": "^11.1.0",
-    "recharts": "^3.9.1",
+    "recharts": "^3.9.2",
     "sweetalert2": "^11.26.25",
     "xlsx": "^0.18.5"
   },

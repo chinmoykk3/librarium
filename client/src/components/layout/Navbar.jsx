@@ -1,82 +1,30 @@
-import { FaBell, FaSearch, FaUserCircle } from "react-icons/fa";
+import { Bell, Search } from "lucide-react";
 
 function Navbar() {
   return (
-    <div
-      className="
-      h-20
-      bg-[#111827]
-      border-b
-      border-cyan-500/20
-      px-8
-      flex
-      items-center
-      justify-between
-      shadow-lg
-      "
-    >
-      {/* Left */}
-      <div>
-        <h1 className="text-3xl font-bold text-white">Dashboard</h1>
+    <header className="bg-[#111827] border-b border-gray-800 h-20 flex items-center justify-between px-8">
+      {/* Search */}
+      <div className="relative w-96">
+        <Search className="absolute left-4 top-3.5 text-gray-400" size={18} />
 
-        <p className="text-gray-400 text-sm">Welcome back 👋</p>
+        <input
+          type="text"
+          placeholder="Search..."
+          className="w-full bg-[#1F2937] rounded-xl py-3 pl-11 pr-4 text-white outline-none"
+        />
       </div>
 
-      {/* Right */}
+      {/* Right Side */}
       <div className="flex items-center gap-6">
-        {/* Search */}
-        <div className="relative">
-          <FaSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+        <Bell className="text-gray-400 cursor-pointer" />
 
-          <input
-            type="text"
-            placeholder="Search..."
-            className="
-            w-72
-            bg-[#1F2937]
-            text-white
-            rounded-xl
-            pl-11
-            pr-4
-            py-3
-            outline-none
-            border
-            border-gray-700
-            focus:border-cyan-500
-            transition
-            "
-          />
-        </div>
-
-        {/* Notification */}
-        <button
-          className="
-          h-12
-          w-12
-          rounded-xl
-          bg-[#1F2937]
-          hover:bg-cyan-600
-          transition
-          flex
-          items-center
-          justify-center
-          "
-        >
-          <FaBell className="text-white" />
-        </button>
-
-        {/* User */}
-        <div className="flex items-center gap-3">
-          <FaUserCircle className="text-5xl text-cyan-400" />
-
-          <div>
-            <h3 className="text-white font-semibold">Administrator</h3>
-
-            <p className="text-gray-400 text-sm">admin@librarium.com</p>
-          </div>
-        </div>
+        <img
+          src="https://ui-avatars.com/api/?name=Admin"
+          alt="Admin"
+          className="w-11 h-11 rounded-full"
+        />
       </div>
-    </div>
+    </header>
   );
 }
 

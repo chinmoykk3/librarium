@@ -3,19 +3,13 @@ import Navbar from "../components/layout/Navbar";
 
 function MainLayout({ children }) {
   return (
-    <div className="min-h-screen bg-[#09090B] text-white">
-      {/* Sidebar */}
+    <div className="flex bg-[#020617] min-h-screen">
       <Sidebar />
 
-      {/* Main Content */}
-      <div className="ml-72">
-        {/* Navbar */}
-        <header className="fixed top-0 left-72 right-0 h-20 z-40">
-          <Navbar />
-        </header>
+      <div className="flex-1 flex flex-col">
+        <Navbar />
 
-        {/* Page Content */}
-        <main className="pt-24 px-8 pb-8">{children}</main>
+        <main className="p-8">{children}</main>
       </div>
     </div>
   );

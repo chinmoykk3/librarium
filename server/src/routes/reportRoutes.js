@@ -1,14 +1,8 @@
 const express = require("express");
 const router = express.Router();
 
-const {
-  getBooksReport,
-  getMembersReport,
-  getBorrowingsReport,
-} = require("../controllers/reportController");
+const { getReports } = require("../controllers/reportController");
 
-router.get("/books", getBooksReport);
-router.get("/members", getMembersReport);
-router.get("/borrowings", getBorrowingsReport);
+router.get("/", getReports);
 
 module.exports = router;

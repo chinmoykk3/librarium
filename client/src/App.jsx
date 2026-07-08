@@ -54,6 +54,7 @@ function App() {
           </PrivateRoute>
         }
       />
+      <Route path="/reports" element={<Reports />} />
 
       {/* Redirect unknown routes */}
       <Route path="*" element={<Navigate to="/" replace />} />
