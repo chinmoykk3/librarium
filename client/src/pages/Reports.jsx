@@ -6,6 +6,7 @@ import ReportStats from "../components/reports/ReportStats";
 import ReportFilters from "../components/reports/ReportFilters";
 import ReportTable from "../components/reports/ReportTable";
 import ExportButtons from "../components/reports/ExportButtons";
+import ReportCharts from "../components/reports/ReportCharts";
 
 import { getReports } from "../services/reportService";
 
@@ -42,6 +43,7 @@ function Reports() {
 
       <ReportStats reports={reports} />
 
+      <ReportCharts reports={reports} />
       <div className="mt-8">
         <ReportFilters />
       </div>

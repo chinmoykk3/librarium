@@ -24,6 +24,10 @@ app.use("/api/members", require("./src/routes/memberRoutes"));
 app.use("/api/borrowings", require("./src/routes/borrowRoutes"));
 app.use("/api/dashboard", require("./src/routes/dashboardRoutes"));
 app.use("/api/reports", reportRoutes);
+app.use("/api/fines", require("./src/routes/fineRoutes"));
+app.use("/api/notifications", require("./src/routes/notificationRoutes"));
+app.use("/api/profile", require("./src/routes/profileRoutes"));
+app.use("/api/settings", require("./src/routes/settingsRoutes"));
 
 // Home
 app.get("/", (req, res) => {

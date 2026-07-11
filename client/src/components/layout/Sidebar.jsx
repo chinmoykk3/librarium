@@ -1,4 +1,5 @@
 import { NavLink } from "react-router-dom";
+import { FaMoneyBillWave } from "react-icons/fa";
 
 import {
   LayoutDashboard,
@@ -32,6 +33,11 @@ const menu = [
     name: "Borrowings",
     path: "/borrowings",
     icon: Repeat,
+  },
+  {
+    name: "Fines",
+    path: "/fines",
+    icon: FaMoneyBillWave,
   },
   {
     name: "Reports",

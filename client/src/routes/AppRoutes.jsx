@@ -10,18 +10,41 @@ import EditBook from "../pages/EditBook";
 import AddMember from "../pages/AddMember";
 import EditMember from "../pages/EditMember";
 import IssueBook from "../pages/IssueBook";
+import Reports from "../pages/Reports";
+import Fines from "../pages/Fines";
+import Settings from "../pages/Settings";
+import Profile from "../pages/Profile";
 
+import PrivateRoute from "./PrivateRoute";
 import AdminRoute from "./AdminRoute";
 
 function AppRoutes() {
   return (
     <Routes>
+      {/* Login */}
       <Route path="/" element={<Login />} />
 
-      <Route path="/dashboard" element={<Dashboard />} />
+      {/* Dashboard */}
+      <Route
+        path="/dashboard"
+        element={
+          <PrivateRoute>
+            <Dashboard />
+          </PrivateRoute>
+        }
+      />
 
-      <Route path="/books" element={<Books />} />
+      {/* Books */}
+      <Route
+        path="/books"
+        element={
+          <PrivateRoute>
+            <Books />
+          </PrivateRoute>
+        }
+      />
 
+      {/* Add Book */}
       <Route
         path="/add-book"
         element={
@@ -31,6 +54,7 @@ function AppRoutes() {
         }
       />
 
+      {/* Edit Book */}
       <Route
         path="/books/edit/:id"
         element={
@@ -40,8 +64,17 @@ function AppRoutes() {
         }
       />
 
-      <Route path="/members" element={<Members />} />
+      {/* Members */}
+      <Route
+        path="/members"
+        element={
+          <PrivateRoute>
+            <Members />
+          </PrivateRoute>
+        }
+      />
 
+      {/* Add Member */}
       <Route
         path="/add-member"
         element={
@@ -51,6 +84,7 @@ function AppRoutes() {
         }
       />
 
+      {/* Edit Member */}
       <Route
         path="/members/edit/:id"
         element={
@@ -60,14 +94,63 @@ function AppRoutes() {
         }
       />
 
-      <Route path="/borrowings" element={<Borrowings />} />
+      {/* Borrowings */}
+      <Route
+        path="/borrowings"
+        element={
+          <PrivateRoute>
+            <Borrowings />
+          </PrivateRoute>
+        }
+      />
 
+      {/* Issue Book */}
       <Route
         path="/issue-book"
         element={
           <AdminRoute>
             <IssueBook />
           </AdminRoute>
+        }
+      />
+
+      {/* Reports */}
+      <Route
+        path="/reports"
+        element={
+          <PrivateRoute>
+            <Reports />
+          </PrivateRoute>
+        }
+      />
+
+      {/* Fines */}
+      <Route
+        path="/fines"
+        element={
+          <PrivateRoute>
+            <Fines />
+          </PrivateRoute>
+        }
+      />
+
+      {/* Settings */}
+      <Route
+        path="/settings"
+        element={
+          <PrivateRoute>
+            <Settings />
+          </PrivateRoute>
+        }
+      />
+
+      {/* Profile */}
+      <Route
+        path="/profile"
+        element={
+          <PrivateRoute>
+            <Profile />
+          </PrivateRoute>
         }
       />
     </Routes>

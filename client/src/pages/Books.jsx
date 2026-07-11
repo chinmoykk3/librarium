@@ -8,6 +8,7 @@ import BookModal from "../components/books/BookModal";
 import BookForm from "../components/books/BookForm";
 import BookDetailsModal from "../components/books/BookDetailsModal";
 import BookStats from "../components/books/BookStats";
+import BookCard from "../components/books/BookCard";
 
 import { getBooks, deleteBook } from "../services/bookService";
 
@@ -26,7 +27,7 @@ function Books() {
   const [sort, setSort] = useState("Newest");
 
   const [currentPage, setCurrentPage] = useState(1);
-
+  const [view, setView] = useState("table");
   const booksPerPage = 10;
 
   useEffect(() => {
@@ -142,6 +143,29 @@ function Books() {
       {/* Title */}
 
       <h1 className="text-4xl font-bold text-white mb-8">Books</h1>
+      <div className="flex gap-3 mb-6">
+        <button
+          onClick={() => setView("table")}
+          className={`px-5 py-2 rounded-xl transition-all ${
+            view === "table"
+              ? "bg-cyan-600 text-white"
+              : "bg-[#1F2937] text-gray-300 hover:bg-[#374151]"
+          }`}
+        >
+          📋 Table View
+        </button>
+
+        <button
+          onClick={() => setView("cards")}
+          className={`px-5 py-2 rounded-xl transition-all ${
+            view === "cards"
+              ? "bg-cyan-600 text-white"
+              : "bg-[#1F2937] text-gray-300 hover:bg-[#374151]"
+          }`}
+        >
+          🗂 Card View
+        </button>
+      </div>
 
       {/* Stats */}
 
@@ -184,7 +208,10 @@ function Books() {
         </div>
 
         <div className="flex gap-3">
-          <button className="bg-green-600 hover:bg-green-700 px-5 rounded-xl text-white">
+          <button
+            onClick={() => exportBooksExcel(filteredBooks)}
+            className="bg-green-600 hover:bg-green-700 px-5 rounded-xl text-white"
+          >
             Export Excel
           </button>
 
@@ -206,18 +233,38 @@ function Books() {
 
       {/* Table */}
 
-      <BookTable
-        books={currentBooks}
-        onView={(book) => {
-          setViewBook(book);
-          setViewOpen(true);
-        }}
-        onEdit={(book) => {
-          setSelectedBook(book);
-          setOpen(true);
-        }}
-        onDelete={handleDelete}
-      />
+      {view === "table" ? (
+        <BookTable
+          books={currentBooks}
+          onView={(book) => {
+            setViewBook(book);
+            setViewOpen(true);
+          }}
+          onEdit={(book) => {
+            setSelectedBook(book);
+            setOpen(true);
+          }}
+          onDelete={handleDelete}
+        />
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          {currentBooks.map((book) => (
+            <BookCard
+              key={book.id}
+              book={book}
+              onView={(book) => {
+                setViewBook(book);
+                setViewOpen(true);
+              }}
+              onEdit={(book) => {
+                setSelectedBook(book);
+                setOpen(true);
+              }}
+              onDelete={handleDelete}
+            />
+          ))}
+        </div>
+      )}
 
       {/* Pagination */}
 

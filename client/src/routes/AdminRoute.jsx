@@ -2,14 +2,14 @@ import { Navigate } from "react-router-dom";
 
 function AdminRoute({ children }) {
   const token = localStorage.getItem("token");
-  const role = localStorage.getItem("role");
+  const user = JSON.parse(localStorage.getItem("user"));
 
   if (!token) {
-    return <Navigate to="/" />;
+    return <Navigate to="/" replace />;
   }
 
-  if (role !== "Admin") {
-    return <Navigate to="/dashboard" />;
+  if (user?.role !== "Admin") {
+    return <Navigate to="/dashboard" replace />;
   }
 
   return children;

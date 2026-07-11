@@ -1,14 +1,13 @@
-import axios from "axios";
-
+import api from "../api/axios";
 const API = "http://localhost:5000/api/borrowings";
 
-export const getBorrowings = () => axios.get(API);
+export const getBorrowings = () => api.get(API);
 
-export const issueBook = (data) => axios.post(`${API}/issue`, data);
+export const issueBook = (data) => api.post(`${API}/issue`, data);
 
-export const returnBook = (id) => axios.put(`${API}/return/${id}`);
+export const returnBook = (id) => api.put(`${API}/return/${id}`);
 
 // NEW
-export const getBooks = () => axios.get("http://localhost:5000/api/books");
+export const getBooks = () => api.get("http://localhost:5000/api/books");
 
-export const getMembers = () => axios.get("http://localhost:5000/api/members");
+export const getMembers = () => api.get("http://localhost:5000/api/members");

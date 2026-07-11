@@ -65,6 +65,35 @@ exports.getDashboard = async (req, res) => {
       LIMIT 5
     `);
 
+    const [mostBorrowedBooks] = await db.query(`
+  SELECT
+    books.title,
+    COUNT(borrowings.id) AS totalBorrowed
+  FROM borrowings
+  JOIN books
+    ON books.id = borrowings.book_id
+  GROUP BY books.id
+  ORDER BY totalBorrowed DESC
+  LIMIT 5
+`);
+
+    const [overdueList] = await db.query(`
+SELECT
+books.title,
+members.full_name,
+DATEDIFF(CURDATE(), borrowings.due_date) AS overdueDays
+
+FROM borrowings
+
+JOIN books
+ON books.id = borrowings.book_id
+
+JOIN members
+ON members.id = borrowings.member_id
+
+WHERE borrowings.status='Issued'
+AND borrowings.due_date < CURDATE()
+`);
     // ===============================
     // Monthly Borrowings
     // ===============================
@@ -105,6 +134,9 @@ exports.getDashboard = async (req, res) => {
       recentBooks,
       recentMembers,
       recentBorrowings,
+
+      mostBorrowedBooks,
+      overdueList,
 
       monthlyBorrowings,
       booksByCategory,

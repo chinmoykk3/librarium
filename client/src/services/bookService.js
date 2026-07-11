@@ -1,22 +1,19 @@
-import axios from "axios";
+import api from "../api/axios";
 
-const API = "http://localhost:5000/api/books";
-
-export const getBooks = () => axios.get(API);
+export const getBooks = () => api.get("/books");
 
 export const addBook = (data) =>
-  axios.post(API, data, {
+  api.post("/books", data, {
     headers: {
       "Content-Type": "multipart/form-data",
     },
   });
 
 export const updateBook = (id, data) =>
-  axios.put(`${API}/${id}`, data, {
+  api.put(`/books/${id}`, data, {
     headers: {
       "Content-Type": "multipart/form-data",
     },
   });
 
-export const deleteBook = (id) =>
-  axios.delete(`${API}/${id}`);
+export const deleteBook = (id) => api.delete(`/books/${id}`);
