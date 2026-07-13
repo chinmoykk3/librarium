@@ -9,6 +9,7 @@ import BookForm from "../components/books/BookForm";
 import BookDetailsModal from "../components/books/BookDetailsModal";
 import BookStats from "../components/books/BookStats";
 import BookCard from "../components/books/BookCard";
+import BookQRModal from "../components/books/BookQRModal";
 
 import { getBooks, deleteBook } from "../services/bookService";
 
@@ -28,6 +29,9 @@ function Books() {
 
   const [currentPage, setCurrentPage] = useState(1);
   const [view, setView] = useState("table");
+  const [qrBook, setQrBook] = useState(null);
+  const [qrOpen, setQrOpen] = useState(false);
+
   const booksPerPage = 10;
 
   useEffect(() => {
@@ -261,6 +265,10 @@ function Books() {
                 setOpen(true);
               }}
               onDelete={handleDelete}
+              onQR={(book) => {
+                setQrBook(book);
+                setQrOpen(true);
+              }}
             />
           ))}
         </div>
@@ -313,6 +321,11 @@ function Books() {
         open={viewOpen}
         book={viewBook}
         onClose={() => setViewOpen(false)}
+      />
+      <BookQRModal
+        open={qrOpen}
+        book={qrBook}
+        onClose={() => setQrOpen(false)}
       />
     </MainLayout>
   );

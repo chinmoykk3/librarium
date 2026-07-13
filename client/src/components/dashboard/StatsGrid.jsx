@@ -1,84 +1,63 @@
-import {
-  FaBook,
-  FaUsers,
-  FaExchangeAlt,
-  FaExclamationTriangle,
-} from "react-icons/fa";
-
-function StatCard({ title, value, icon, color, subtitle }) {
-  const Icon = icon;
-
-  return (
-    <div
-      className={`bg-[#111827] rounded-2xl p-6 border-l-4 ${color}
-      shadow-lg hover:shadow-cyan-500/20 hover:-translate-y-1
-      transition-all duration-300`}
-    >
-      <div className="flex justify-between items-start">
-        <div>
-          <p className="text-gray-400 text-sm">{title}</p>
-
-          <h2 className="text-4xl font-bold text-white mt-2">{value}</h2>
-
-          <p className="text-xs text-gray-500 mt-2">{subtitle}</p>
-        </div>
-
-        <div
-          className={`w-14 h-14 rounded-xl flex items-center justify-center ${color.replace(
-            "border-l-",
-            "bg-",
-          )}/20`}
-        >
-          <Icon className="text-2xl text-white" />
-        </div>
-      </div>
-    </div>
-  );
-}
+import { CountUp } from "react-countup";
+console.log("CountUp =", CountUp);
+import { BookOpen, Users, BookMarked, AlertTriangle } from "lucide-react";
 
 function StatsGrid({ dashboard }) {
-  const stats = [
+  const cards = [
     {
       title: "Books",
-      value: dashboard.totalBooks,
-      icon: FaBook,
-      color: "border-l-cyan-500",
-      subtitle: "Library Collection",
+      value: dashboard.totalBooks || 0,
+      icon: <BookOpen size={32} />,
+      color: "from-cyan-500 to-blue-600",
     },
     {
       title: "Members",
-      value: dashboard.totalMembers,
-      icon: FaUsers,
-      color: "border-l-green-500",
-      subtitle: "Registered Users",
+      value: dashboard.totalMembers || 0,
+      icon: <Users size={32} />,
+      color: "from-green-500 to-emerald-600",
     },
     {
       title: "Issued",
-      value: dashboard.issuedBooks,
-      icon: FaExchangeAlt,
-      color: "border-l-yellow-500",
-      subtitle: "Currently Borrowed",
+      value: dashboard.issuedBooks || 0,
+      icon: <BookMarked size={32} />,
+      color: "from-yellow-500 to-orange-600",
     },
     {
       title: "Overdue",
-      value: dashboard.overdueBooks,
-      icon: FaExclamationTriangle,
-      color: "border-l-red-500",
-      subtitle: "Needs Attention",
+      value: dashboard.overdueBooks || 0,
+      icon: <AlertTriangle size={32} />,
+      color: "from-red-500 to-pink-600",
     },
   ];
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6 mb-8">
-      {stats.map((item) => (
-        <StatCard
-          key={item.title}
-          title={item.title}
-          value={item.value}
-          icon={item.icon}
-          color={item.color}
-          subtitle={item.subtitle}
-        />
+      {cards.map((card, index) => (
+        <div
+          key={index}
+          className="relative overflow-hidden rounded-2xl bg-[#111827] border border-gray-800 p-6 hover:scale-105 hover:border-cyan-500 transition-all duration-300 shadow-lg"
+        >
+          {/* Background Glow */}
+          <div
+            className={`absolute -right-8 -top-8 w-28 h-28 rounded-full bg-gradient-to-br ${card.color} opacity-20 blur-2xl`}
+          />
+
+          <div className="flex justify-between items-center">
+            <div>
+              <p className="text-gray-400 text-sm">{card.title}</p>
+
+              <h2 className="text-4xl font-bold text-white mt-2">
+                {card.value}
+              </h2>
+            </div>
+
+            <div
+              className={`p-4 rounded-xl bg-gradient-to-br ${card.color} text-white shadow-lg`}
+            >
+              {card.icon}
+            </div>
+          </div>
+        </div>
       ))}
     </div>
   );

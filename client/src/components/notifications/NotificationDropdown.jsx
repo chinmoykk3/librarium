@@ -1,49 +1,101 @@
-import { AlertTriangle, BookOpen, UserRound } from "lucide-react";
+import { useEffect, useState } from "react";
+import { CheckCheck, Trash2 } from "lucide-react";
 
-function NotificationDropdown({ notifications }) {
-  const getIcon = (type) => {
-    switch (type) {
-      case "overdue":
-        return <AlertTriangle className="text-red-400" size={18} />;
+import NotificationItem from "./NotificationItem";
 
-      case "stock":
-        return <BookOpen className="text-yellow-400" size={18} />;
+import {
+  getNotifications,
+  markRead,
+  markAllRead,
+  clearNotifications,
+} from "../../services/notificationService";
 
-      default:
-        return <UserRound className="text-cyan-400" size={18} />;
+function NotificationDropdown() {
+  const [notifications, setNotifications] = useState([]);
+
+  const loadNotifications = async () => {
+    try {
+      const data = await getNotifications();
+      setNotifications(data);
+    } catch (err) {
+      console.error(err);
     }
   };
 
+  useEffect(() => {
+    loadNotifications();
+
+    const interval = setInterval(loadNotifications, 10000);
+
+    return () => clearInterval(interval);
+  }, []);
+
+  const unread = notifications.filter((n) => !n.is_read).length;
+
+  const handleRead = async (id) => {
+    await markRead(id);
+    loadNotifications();
+  };
+
+  const handleMarkAll = async () => {
+    await markAllRead();
+    loadNotifications();
+  };
+
+  const handleClear = async () => {
+    if (!window.confirm("Clear all notifications?")) return;
+
+    await clearNotifications();
+    loadNotifications();
+  };
+
   return (
-    <div className="absolute right-0 mt-3 w-96 bg-[#111827] border border-gray-800 rounded-2xl shadow-2xl z-50">
-      <div className="p-5 border-b border-gray-800">
-        <h2 className="text-white font-bold text-lg">Notifications</h2>
+    <div className="absolute right-0 top-16 w-[420px] bg-[#111827] rounded-2xl border border-gray-700 shadow-2xl overflow-hidden z-50">
+      {/* Header */}
+
+      <div className="flex justify-between items-center px-6 py-5 border-b border-gray-700">
+        <h2 className="text-white text-xl font-bold">Notifications</h2>
+
+        <span className="bg-red-500 text-white px-3 py-1 rounded-full text-sm">
+          {unread}
+        </span>
       </div>
 
-      <div className="max-h-96 overflow-y-auto">
+      {/* List */}
+
+      <div className="max-h-[420px] overflow-y-auto">
         {notifications.length === 0 ? (
-          <p className="text-gray-400 p-5">No notifications</p>
+          <div className="text-center py-14 text-gray-400">
+            No notifications
+          </div>
         ) : (
-          notifications.map((item, index) => (
-            <div
-              key={index}
-              className="flex gap-3 p-4 border-b border-gray-800 hover:bg-[#1F2937]"
-            >
-              {getIcon(item.type)}
-
-              <div>
-                <h3 className="text-white font-medium">{item.title}</h3>
-
-                <p className="text-gray-400 text-sm">{item.message}</p>
-              </div>
-            </div>
+          notifications.map((notification) => (
+            <NotificationItem
+              key={notification.id}
+              notification={notification}
+              onRead={handleRead}
+            />
           ))
         )}
       </div>
 
-      <div className="p-4 text-center border-t border-gray-800">
-        <button className="text-cyan-400 hover:underline">
-          View All Notifications
+      {/* Footer */}
+
+      <div className="flex border-t border-gray-700">
+        <button
+          onClick={handleMarkAll}
+          className="flex-1 flex justify-center items-center gap-2 py-4 hover:bg-[#1F2937] text-cyan-400"
+        >
+          <CheckCheck size={18} />
+          Mark All
+        </button>
+
+        <button
+          onClick={handleClear}
+          className="flex-1 flex justify-center items-center gap-2 py-4 hover:bg-[#1F2937] text-red-400"
+        >
+          <Trash2 size={18} />
+          Clear All
         </button>
       </div>
     </div>

@@ -1,5 +1,4 @@
-import { CalendarDays, Bell, UserCircle, Sparkles } from "lucide-react";
-import NotificationBell from "../notifications/NotificationBell";
+import { CalendarDays, UserCircle, Sparkles } from "lucide-react";
 
 function DashboardHeader() {
   const hour = new Date().getHours();
@@ -29,8 +28,9 @@ function DashboardHeader() {
         </div>
 
         <p className="text-gray-400 mt-3 text-lg">
-          Welcome back to <span className="text-cyan-400">Librarium</span>.
-          Here's what's happening today.
+          Welcome back to{" "}
+          <span className="text-cyan-400 font-semibold">Librarium</span>. Here's
+          what's happening today.
         </p>
       </div>
 
@@ -45,9 +45,6 @@ function DashboardHeader() {
             <p className="text-white text-sm font-semibold">{today}</p>
           </div>
         </div>
-
-        {/* Notification */}
-        <NotificationBell />
 
         {/* Profile */}
         <button className="flex items-center gap-3 bg-[#111827] border border-gray-800 px-4 py-3 rounded-2xl hover:bg-[#1F2937] transition">

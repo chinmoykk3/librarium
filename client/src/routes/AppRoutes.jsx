@@ -17,6 +17,7 @@ import Profile from "../pages/Profile";
 
 import PrivateRoute from "./PrivateRoute";
 import AdminRoute from "./AdminRoute";
+import BookPublic from "../pages/BookPublic";
 
 function AppRoutes() {
   return (
@@ -83,7 +84,7 @@ function AppRoutes() {
           </AdminRoute>
         }
       />
-
+      <Route path="/book/:id" element={<BookPublic />} />
       {/* Edit Member */}
       <Route
         path="/members/edit/:id"
