@@ -1,17 +1,17 @@
 const db = require("../config/db");
+const activityService = require("../services/activityService");
 
 // ===============================
 // Get All Books
 // ===============================
 exports.getBooks = async (req, res) => {
   try {
-    const [books] = await db.query(
-      "SELECT * FROM books ORDER BY id DESC"
-    );
+    const [books] = await db.query("SELECT * FROM books ORDER BY id DESC");
 
     res.json(books);
   } catch (err) {
     console.error(err);
+
     res.status(500).json({
       message: "Failed to fetch books",
     });
@@ -25,10 +25,7 @@ exports.getBook = async (req, res) => {
   try {
     const { id } = req.params;
 
-    const [book] = await db.query(
-      "SELECT * FROM books WHERE id=?",
-      [id]
-    );
+    const [book] = await db.query("SELECT * FROM books WHERE id=?", [id]);
 
     if (book.length === 0) {
       return res.status(404).json({
@@ -39,6 +36,7 @@ exports.getBook = async (req, res) => {
     res.json(book[0]);
   } catch (err) {
     console.error(err);
+
     res.status(500).json({
       message: "Failed to fetch book",
     });
@@ -50,34 +48,25 @@ exports.getBook = async (req, res) => {
 // ===============================
 exports.addBook = async (req, res) => {
   try {
-    const {
-      title,
-      author,
-      category,
-      isbn,
-      quantity,
-      published_year,
-    } = req.body;
+    const { title, author, category, isbn, quantity, published_year } =
+      req.body;
 
-    const image = req.file
-      ? req.file.filename
-      : null;
+    const image = req.file ? req.file.filename : null;
 
     await db.query(
       `
       INSERT INTO books
       (
-      title,
-      author,
-      category,
-      isbn,
-      quantity,
-      available,
-      published_year,
-      image
+        title,
+        author,
+        category,
+        isbn,
+        quantity,
+        available,
+        published_year,
+        image
       )
-      VALUES
-      (?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       `,
       [
         title,
@@ -88,8 +77,15 @@ exports.addBook = async (req, res) => {
         quantity,
         published_year,
         image,
-      ]
+      ],
     );
+
+    // Activity
+    await activityService.addActivity({
+      title: "Book Added",
+      message: `${title} was added to the library.`,
+      type: "book",
+    });
 
     res.json({
       message: "Book Added Successfully",
@@ -144,7 +140,7 @@ exports.updateBook = async (req, res) => {
           published_year,
           req.file.filename,
           id,
-        ]
+        ],
       );
     } else {
       await db.query(
@@ -168,12 +164,19 @@ exports.updateBook = async (req, res) => {
           available,
           published_year,
           id,
-        ]
+        ],
       );
     }
 
+    // Activity
+    await activityService.addActivity({
+      title: "Book Updated",
+      message: `${title} was updated.`,
+      type: "book",
+    });
+
     res.json({
-      message: "Book Updated",
+      message: "Book Updated Successfully",
     });
   } catch (err) {
     console.error(err);
@@ -191,13 +194,32 @@ exports.deleteBook = async (req, res) => {
   try {
     const { id } = req.params;
 
-    await db.query(
-      "DELETE FROM books WHERE id=?",
-      [id]
+    // Check borrowing history
+    const [[borrow]] = await db.query(
+      "SELECT COUNT(*) AS total FROM borrowings WHERE book_id=?",
+      [id],
     );
 
+    if (borrow.total > 0) {
+      return res.status(400).json({
+        message: "Cannot delete this book because it has borrowing history.",
+      });
+    }
+
+    // Get book title before deleting
+    const [[book]] = await db.query("SELECT title FROM books WHERE id=?", [id]);
+
+    await db.query("DELETE FROM books WHERE id=?", [id]);
+
+    // Activity
+    await activityService.addActivity({
+      title: "Book Deleted",
+      message: `${book?.title || "Book"} was removed from the library.`,
+      type: "book",
+    });
+
     res.json({
-      message: "Book Deleted",
+      message: "Book Deleted Successfully",
     });
   } catch (err) {
     console.error(err);

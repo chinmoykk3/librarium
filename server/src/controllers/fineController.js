@@ -1,6 +1,9 @@
 const db = require("../config/db");
+const activityService = require("../services/activityService");
 
-// Get all fines
+// ========================================
+// Get All Fines
+// ========================================
 exports.getFines = async (req, res) => {
   try {
     const [rows] = await db.query(`
@@ -35,10 +38,10 @@ exports.getFines = async (req, res) => {
 
       await db.query(
         `
-    UPDATE borrowings
-    SET fine = ?
-    WHERE id = ?
-    `,
+        UPDATE borrowings
+        SET fine = ?
+        WHERE id = ?
+        `,
         [fine, item.id],
       );
     }
@@ -53,11 +56,40 @@ exports.getFines = async (req, res) => {
   }
 };
 
-// Mark fine as paid
+// ========================================
+// Pay Fine
+// ========================================
 exports.payFine = async (req, res) => {
   try {
     const { id } = req.params;
 
+    // Get Borrow Details
+    const [[borrow]] = await db.query(
+      `
+      SELECT
+        books.title,
+        members.full_name,
+        borrowings.fine
+      FROM borrowings
+
+      JOIN books
+      ON books.id = borrowings.book_id
+
+      JOIN members
+      ON members.id = borrowings.member_id
+
+      WHERE borrowings.id = ?
+      `,
+      [id],
+    );
+
+    if (!borrow) {
+      return res.status(404).json({
+        message: "Borrow record not found",
+      });
+    }
+
+    // Mark Fine Paid
     await db.query(
       `
       UPDATE borrowings
@@ -66,6 +98,13 @@ exports.payFine = async (req, res) => {
       `,
       [id],
     );
+
+    // Activity Log
+    await activityService.addActivity({
+      title: "Fine Paid",
+      message: `₹${borrow.fine} fine paid by ${borrow.full_name} for "${borrow.title}".`,
+      type: "fine",
+    });
 
     res.json({
       message: "Fine Paid Successfully",

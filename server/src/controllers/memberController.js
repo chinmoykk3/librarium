@@ -1,11 +1,12 @@
 const db = require("../config/db");
+const activityService = require("../services/activityService");
 
+// =====================================
 // Get All Members
+// =====================================
 exports.getMembers = async (req, res) => {
   try {
-    const [members] = await db.query(
-      "SELECT * FROM members ORDER BY id DESC"
-    );
+    const [members] = await db.query("SELECT * FROM members ORDER BY id DESC");
 
     res.json(members);
   } catch (err) {
@@ -17,15 +18,14 @@ exports.getMembers = async (req, res) => {
   }
 };
 
+// =====================================
 // Get Single Member
+// =====================================
 exports.getMember = async (req, res) => {
   try {
     const { id } = req.params;
 
-    const [member] = await db.query(
-      "SELECT * FROM members WHERE id=?",
-      [id]
-    );
+    const [member] = await db.query("SELECT * FROM members WHERE id=?", [id]);
 
     if (member.length === 0) {
       return res.status(404).json({
@@ -38,22 +38,18 @@ exports.getMember = async (req, res) => {
     console.error(err);
 
     res.status(500).json({
-      message: "Failed",
+      message: "Failed to fetch member",
     });
   }
 };
 
+// =====================================
 // Add Member
+// =====================================
 exports.addMember = async (req, res) => {
   try {
-    const {
-      full_name,
-      email,
-      phone,
-      address,
-      membership_type,
-      join_date,
-    } = req.body;
+    const { full_name, email, phone, address, membership_type, join_date } =
+      req.body;
 
     await db.query(
       `
@@ -68,15 +64,15 @@ exports.addMember = async (req, res) => {
       )
       VALUES (?, ?, ?, ?, ?, ?)
       `,
-      [
-        full_name,
-        email,
-        phone,
-        address,
-        membership_type,
-        join_date,
-      ]
+      [full_name, email, phone, address, membership_type, join_date],
     );
+
+    // Activity
+    await activityService.addActivity({
+      title: "New Member",
+      message: `${full_name} joined the library.`,
+      type: "member",
+    });
 
     res.json({
       message: "Member Added Successfully",
@@ -85,24 +81,20 @@ exports.addMember = async (req, res) => {
     console.error(err);
 
     res.status(500).json({
-      message: "Failed",
+      message: "Failed to add member",
     });
   }
 };
 
+// =====================================
 // Update Member
+// =====================================
 exports.updateMember = async (req, res) => {
   try {
     const { id } = req.params;
 
-    const {
-      full_name,
-      email,
-      phone,
-      address,
-      membership_type,
-      join_date,
-    } = req.body;
+    const { full_name, email, phone, address, membership_type, join_date } =
+      req.body;
 
     await db.query(
       `
@@ -115,16 +107,15 @@ exports.updateMember = async (req, res) => {
       join_date=?
       WHERE id=?
       `,
-      [
-        full_name,
-        email,
-        phone,
-        address,
-        membership_type,
-        join_date,
-        id,
-      ]
+      [full_name, email, phone, address, membership_type, join_date, id],
     );
+
+    // Activity
+    await activityService.addActivity({
+      title: "Member Updated",
+      message: `${full_name}'s profile was updated.`,
+      type: "member",
+    });
 
     res.json({
       message: "Member Updated",
@@ -138,15 +129,35 @@ exports.updateMember = async (req, res) => {
   }
 };
 
+// =====================================
 // Delete Member
+// =====================================
 exports.deleteMember = async (req, res) => {
   try {
     const { id } = req.params;
 
-    await db.query(
-      "DELETE FROM members WHERE id=?",
-      [id]
+    // Get member name before deleting
+    const [member] = await db.query(
+      "SELECT full_name FROM members WHERE id=?",
+      [id],
     );
+
+    if (member.length === 0) {
+      return res.status(404).json({
+        message: "Member not found",
+      });
+    }
+
+    const full_name = member[0].full_name;
+
+    await db.query("DELETE FROM members WHERE id=?", [id]);
+
+    // Activity
+    await activityService.addActivity({
+      title: "Member Deleted",
+      message: `${full_name} was removed from the library.`,
+      type: "member",
+    });
 
     res.json({
       message: "Member Deleted",
