@@ -1,45 +1,54 @@
-require("dotenv").config();
+const { validateEnv } = require("./src/config/env");
+const logger = require("./src/config/logger");
+const db = require("./src/config/db");
+const createApp = require("./src/app");
 
-const express = require("express");
-const cors = require("cors");
-const path = require("path");
+const config = validateEnv();
+const app = createApp({ corsOrigins: config.corsOrigins });
 
-const app = express();
-
-// Routes
-const reportRoutes = require("./src/routes/reportRoutes");
-
-const notificationRoutes = require("./src/routes/notificationRoutes");
-app.use(cors());
-
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-
-// Upload Folder
-app.use("/uploads", express.static(path.join(__dirname, "src/uploads")));
-
-// API Routes
-app.use("/api/auth", require("./src/routes/authRoutes"));
-app.use("/api/books", require("./src/routes/bookRoutes"));
-app.use("/api/members", require("./src/routes/memberRoutes"));
-app.use("/api/borrowings", require("./src/routes/borrowRoutes"));
-app.use("/api/dashboard", require("./src/routes/dashboardRoutes"));
-app.use("/api/reports", reportRoutes);
-app.use("/api/notifications", notificationRoutes);
-
-app.use("/api/fines", require("./src/routes/fineRoutes"));
-app.use("/api/profile", require("./src/routes/profileRoutes"));
-app.use("/api/settings", require("./src/routes/settingsRoutes"));
-app.use("/api/search", require("./src/routes/searchRoutes"));
-app.use("/api/activity", require("./src/routes/activityRoutes"));
-
-// Home
-app.get("/", (req, res) => {
-  res.send("Librarium API Running 🚀");
+const server = app.listen(config.PORT, () => {
+  logger.info({ port: config.PORT, env: config.NODE_ENV }, "Librarium server listening");
 });
 
-const PORT = process.env.PORT || 5000;
+let shuttingDown = false;
 
-app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
+async function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  logger.info({ signal }, "Graceful shutdown initiated");
+
+  const forceExitTimer = setTimeout(() => {
+    logger.error("Graceful shutdown timed out; forcing exit");
+    process.exit(1);
+  }, 10000);
+  forceExitTimer.unref();
+
+  server.close(async (closeErr) => {
+    if (closeErr) {
+      logger.error({ err: closeErr }, "Error closing HTTP server");
+    }
+
+    try {
+      await db.end();
+      logger.info("Database pool closed");
+      process.exit(closeErr ? 1 : 0);
+    } catch (dbErr) {
+      logger.error({ err: dbErr }, "Error closing database pool");
+      process.exit(1);
+    }
+  });
+}
+
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));
+
+process.on("unhandledRejection", (reason) => {
+  logger.error({ err: reason }, "Unhandled promise rejection");
 });
+
+process.on("uncaughtException", (err) => {
+  logger.fatal({ err }, "Uncaught exception");
+  shutdown("uncaughtException");
+});
+
+module.exports = { app, server, shutdown };

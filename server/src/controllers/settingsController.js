@@ -1,7 +1,7 @@
 const db = require("../config/db");
 
 // Get Settings
-exports.getSettings = async (req, res) => {
+exports.getSettings = async (req, res, next) => {
   try {
     const [rows] = await db.query("SELECT * FROM settings LIMIT 1");
 
@@ -11,18 +11,14 @@ exports.getSettings = async (req, res) => {
       });
     }
 
-    res.json(rows[0]);
+    return res.json(rows[0]);
   } catch (err) {
-    console.error(err);
-
-    res.status(500).json({
-      message: "Failed to fetch settings",
-    });
+    return next(err);
   }
 };
 
 // Update Settings
-exports.updateSettings = async (req, res) => {
+exports.updateSettings = async (req, res, next) => {
   try {
     const {
       library_name,
@@ -49,24 +45,20 @@ exports.updateSettings = async (req, res) => {
       `,
       [
         library_name,
-        library_email,
-        library_phone,
-        library_address,
+        library_email ?? "",
+        library_phone ?? "",
+        library_address ?? "",
         borrow_days,
         fine_per_day,
         max_books,
-      ],
+      ]
     );
 
-    res.json({
+    return res.json({
       success: true,
       message: "Settings Updated Successfully",
     });
   } catch (err) {
-    console.error(err);
-
-    res.status(500).json({
-      message: "Failed to update settings",
-    });
+    return next(err);
   }
 };

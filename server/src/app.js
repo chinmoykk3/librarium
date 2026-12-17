@@ -1,0 +1,177 @@
+const fs = require("fs");
+const path = require("path");
+const crypto = require("crypto");
+const express = require("express");
+const cors = require("cors");
+const helmet = require("helmet");
+const { rateLimit } = require("express-rate-limit");
+
+require("./config/env");
+const { parseCorsOrigins } = require("./config/env");
+const logger = require("./config/logger");
+const db = require("./config/db");
+const {
+  AppError,
+  notFoundHandler,
+  errorHandler,
+} = require("./middleware/errorHandler");
+
+const authRoutes = require("./routes/authRoutes");
+const bookRoutes = require("./routes/bookRoutes");
+const memberRoutes = require("./routes/memberRoutes");
+const borrowRoutes = require("./routes/borrowRoutes");
+const dashboardRoutes = require("./routes/dashboardRoutes");
+const reportRoutes = require("./routes/reportRoutes");
+const notificationRoutes = require("./routes/notificationRoutes");
+const fineRoutes = require("./routes/fineRoutes");
+const profileRoutes = require("./routes/profileRoutes");
+const settingsRoutes = require("./routes/settingsRoutes");
+const searchRoutes = require("./routes/searchRoutes");
+const activityRoutes = require("./routes/activityRoutes");
+
+/**
+ * Attaches X-Request-Id header and req.id for request correlation.
+ */
+function requestIdMiddleware(req, res, next) {
+  const incoming = req.headers["x-request-id"];
+  const requestId =
+    typeof incoming === "string" && incoming.trim().length > 0
+      ? incoming.trim().slice(0, 64)
+      : crypto.randomUUID();
+
+  req.id = requestId;
+  res.setHeader("X-Request-Id", requestId);
+  next();
+}
+
+/**
+ * Structured request logging without leaking sensitive headers or payloads.
+ */
+function requestLoggerMiddleware(req, res, next) {
+  const start = Date.now();
+  res.on("finish", () => {
+    logger.info(
+      {
+        requestId: req.id,
+        method: req.method,
+        path: req.originalUrl,
+        statusCode: res.statusCode,
+        durationMs: Date.now() - start,
+      },
+      "HTTP request completed"
+    );
+  });
+  next();
+}
+
+/**
+ * Express application factory (testable without binding a TCP port).
+ * @param {object} [options]
+ * @param {string|string[]} [options.corsOrigins]
+ * @param {number} [options.authRateLimitMax]
+ * @param {number} [options.authRateLimitWindowMs]
+ * @param {{ query: Function }} [options.dbClient]
+ */
+function createApp(options = {}) {
+  const app = express();
+
+  const uploadsDir = path.join(__dirname, "uploads");
+  fs.mkdirSync(uploadsDir, { recursive: true });
+
+  const allowedOrigins = Array.isArray(options.corsOrigins)
+    ? options.corsOrigins
+    : parseCorsOrigins(options.corsOrigins || process.env.CORS_ORIGINS);
+
+  app.use(
+    helmet({
+      crossOriginResourcePolicy: { policy: "cross-origin" },
+    })
+  );
+
+  app.use(
+    cors({
+      origin(origin, callback) {
+        if (!origin || allowedOrigins.includes(origin)) {
+          return callback(null, true);
+        }
+        return callback(
+          new AppError("Origin not allowed by CORS", 403, {
+            code: "CORS_FORBIDDEN",
+          })
+        );
+      },
+      credentials: true,
+    })
+  );
+
+  app.use(requestIdMiddleware);
+  app.use(requestLoggerMiddleware);
+
+  app.use(express.json({ limit: "1mb" }));
+  app.use(express.urlencoded({ extended: true, limit: "1mb" }));
+
+  const authLimiter = rateLimit({
+    windowMs:
+      options.authRateLimitWindowMs ||
+      Number(process.env.RATE_LIMIT_WINDOW_MS) ||
+      15 * 60 * 1000,
+    max:
+      options.authRateLimitMax ||
+      Number(process.env.RATE_LIMIT_AUTH_MAX) ||
+      20,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      success: false,
+      message: "Too many authentication attempts. Please try again later.",
+      code: "RATE_LIMIT_EXCEEDED",
+    },
+  });
+
+  app.use("/uploads", express.static(uploadsDir));
+
+  const dbClient = options.dbClient || db;
+
+  app.get("/", (req, res) => {
+    res.send("Librarium API Running");
+  });
+
+  app.get("/api/health", async (req, res) => {
+    try {
+      await dbClient.query("SELECT 1");
+      return res.json({
+        status: "ok",
+        database: "connected",
+      });
+    } catch (err) {
+      logger.error({ err, requestId: req.id }, "Health check failed");
+      return res.status(503).json({
+        status: "error",
+        database: "disconnected",
+        message: "Database health check failed",
+      });
+    }
+  });
+
+  app.use("/api/auth", authLimiter, authRoutes);
+  app.use("/api/books", bookRoutes);
+  app.use("/api/members", memberRoutes);
+  app.use("/api/borrowings", borrowRoutes);
+  app.use("/api/dashboard", dashboardRoutes);
+  app.use("/api/reports", reportRoutes);
+  app.use("/api/notifications", notificationRoutes);
+  app.use("/api/fines", fineRoutes);
+  app.use("/api/profile", profileRoutes);
+  app.use("/api/settings", settingsRoutes);
+  app.use("/api/search", searchRoutes);
+  app.use("/api/activity", activityRoutes);
+
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+
+  return app;
+}
+
+createApp.createApp = createApp;
+
+module.exports = createApp;
