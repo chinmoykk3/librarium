@@ -1,5 +1,101 @@
+const fs = require("fs");
 const db = require("../config/db");
 const activityService = require("../services/activityService");
+const { AppError } = require("../middleware/errorHandler");
+
+const removeUploadedFile = (file) => {
+  if (!file?.path) return;
+  fs.unlink(file.path, () => {});
+};
+
+const parseNonNegativeInt = (value, fieldName) => {
+  if (value === undefined || value === null || String(value).trim() === "") {
+    throw new AppError(`${fieldName} is required`, 400);
+  }
+
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed < 0) {
+    throw new AppError(`${fieldName} must be an integer >= 0`, 400);
+  }
+
+  return parsed;
+};
+
+const parseOptionalPublishedYear = (value) => {
+  if (value === undefined || value === null || String(value).trim() === "") {
+    return null;
+  }
+
+  const year = Number(value);
+  if (!Number.isInteger(year) || year < 0) {
+    throw new AppError("Published year must be a valid non-negative integer", 400);
+  }
+
+  return year;
+};
+
+const validateBookPayload = (
+  body,
+  { requireAvailable = false, fallbackAvailable = null } = {},
+) => {
+  const title = typeof body?.title === "string" ? body.title.trim() : "";
+  if (!title) {
+    throw new AppError("Book title is required", 400);
+  }
+
+  const author = typeof body?.author === "string" ? body.author.trim() : "";
+  if (!author) {
+    throw new AppError("Book author is required", 400);
+  }
+
+  const category =
+    body.category !== undefined &&
+    body.category !== null &&
+    String(body.category).trim() !== ""
+      ? String(body.category).trim()
+      : null;
+
+  const isbn =
+    body.isbn !== undefined &&
+    body.isbn !== null &&
+    String(body.isbn).trim() !== ""
+      ? String(body.isbn).trim()
+      : null;
+
+  const quantity = parseNonNegativeInt(body.quantity, "Quantity");
+
+  let available;
+  if (
+    body.available !== undefined &&
+    body.available !== null &&
+    String(body.available).trim() !== ""
+  ) {
+    available = parseNonNegativeInt(body.available, "Available copies");
+  } else if (requireAvailable && fallbackAvailable !== null) {
+    available = fallbackAvailable;
+  } else {
+    available = quantity;
+  }
+
+  if (available < 0 || available > quantity) {
+    throw new AppError(
+      "Available copies must be between 0 and total quantity",
+      400,
+    );
+  }
+
+  const published_year = parseOptionalPublishedYear(body.published_year);
+
+  return {
+    title,
+    author,
+    category,
+    isbn,
+    quantity,
+    available,
+    published_year,
+  };
+};
 
 // ===============================
 // Get All Books
@@ -48,12 +144,19 @@ exports.getBook = async (req, res) => {
 // ===============================
 exports.addBook = async (req, res) => {
   try {
-    const { title, author, category, isbn, quantity, published_year } =
-      req.body;
+    const {
+      title,
+      author,
+      category,
+      isbn,
+      quantity,
+      available,
+      published_year,
+    } = validateBookPayload(req.body);
 
     const image = req.file ? req.file.filename : null;
 
-    await db.query(
+    const [result] = await db.query(
       `
       INSERT INTO books
       (
@@ -74,23 +177,39 @@ exports.addBook = async (req, res) => {
         category,
         isbn,
         quantity,
-        quantity,
+        available,
         published_year,
         image,
       ],
     );
 
-    // Activity
-    await activityService.addActivity({
-      title: "Book Added",
-      message: `${title} was added to the library.`,
-      type: "book",
-    });
+    try {
+      await activityService.addActivity({
+        title: "Book Added",
+        message: `${title} was added to the library.`,
+        type: "book",
+      });
+    } catch (activityErr) {
+      console.error(activityErr);
+    }
 
-    res.json({
+    res.status(201).json({
       message: "Book Added Successfully",
+      id: result?.insertId,
     });
   } catch (err) {
+    removeUploadedFile(req.file);
+
+    if (err instanceof AppError || Number.isInteger(err?.statusCode)) {
+      return res.status(err.statusCode).json({ message: err.message });
+    }
+
+    if (err?.code === "ER_DUP_ENTRY") {
+      return res.status(409).json({
+        message: "A book with this ISBN already exists",
+      });
+    }
+
     console.error(err);
 
     res.status(500).json({
@@ -106,6 +225,19 @@ exports.updateBook = async (req, res) => {
   try {
     const { id } = req.params;
 
+    const [existingRows] = await db.query(
+      "SELECT id, available, image FROM books WHERE id=?",
+      [id],
+    );
+
+    if (existingRows.length === 0) {
+      removeUploadedFile(req.file);
+      return res.status(404).json({
+        message: "Book not found",
+      });
+    }
+
+    const existing = existingRows[0];
     const {
       title,
       author,
@@ -114,7 +246,10 @@ exports.updateBook = async (req, res) => {
       quantity,
       available,
       published_year,
-    } = req.body;
+    } = validateBookPayload(req.body, {
+      requireAvailable: true,
+      fallbackAvailable: Number(existing.available ?? 0),
+    });
 
     if (req.file) {
       await db.query(
@@ -168,17 +303,32 @@ exports.updateBook = async (req, res) => {
       );
     }
 
-    // Activity
-    await activityService.addActivity({
-      title: "Book Updated",
-      message: `${title} was updated.`,
-      type: "book",
-    });
+    try {
+      await activityService.addActivity({
+        title: "Book Updated",
+        message: `${title} was updated.`,
+        type: "book",
+      });
+    } catch (activityErr) {
+      console.error(activityErr);
+    }
 
     res.json({
       message: "Book Updated Successfully",
     });
   } catch (err) {
+    removeUploadedFile(req.file);
+
+    if (err instanceof AppError || Number.isInteger(err?.statusCode)) {
+      return res.status(err.statusCode).json({ message: err.message });
+    }
+
+    if (err?.code === "ER_DUP_ENTRY") {
+      return res.status(409).json({
+        message: "A book with this ISBN already exists",
+      });
+    }
+
     console.error(err);
 
     res.status(500).json({
@@ -194,29 +344,40 @@ exports.deleteBook = async (req, res) => {
   try {
     const { id } = req.params;
 
+    // Get book title before deleting
+    const [[book]] = await db.query("SELECT id, title FROM books WHERE id=?", [
+      id,
+    ]);
+
+    if (!book) {
+      return res.status(404).json({
+        message: "Book not found",
+      });
+    }
+
     // Check borrowing history
     const [[borrow]] = await db.query(
       "SELECT COUNT(*) AS total FROM borrowings WHERE book_id=?",
       [id],
     );
 
-    if (borrow.total > 0) {
+    if (Number(borrow?.total || 0) > 0) {
       return res.status(400).json({
         message: "Cannot delete this book because it has borrowing history.",
       });
     }
 
-    // Get book title before deleting
-    const [[book]] = await db.query("SELECT title FROM books WHERE id=?", [id]);
-
     await db.query("DELETE FROM books WHERE id=?", [id]);
 
-    // Activity
-    await activityService.addActivity({
-      title: "Book Deleted",
-      message: `${book?.title || "Book"} was removed from the library.`,
-      type: "book",
-    });
+    try {
+      await activityService.addActivity({
+        title: "Book Deleted",
+        message: `${book.title} was removed from the library.`,
+        type: "book",
+      });
+    } catch (activityErr) {
+      console.error(activityErr);
+    }
 
     res.json({
       message: "Book Deleted Successfully",

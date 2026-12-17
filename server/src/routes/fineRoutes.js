@@ -1,10 +1,12 @@
 const express = require("express");
-const router = express.Router();
 
+const { authenticate } = require("../middleware/authenticate");
+const { authorize } = require("../middleware/authorize");
 const { getFines, payFine } = require("../controllers/fineController");
 
-router.get("/", getFines);
+const router = express.Router();
 
-router.put("/pay/:id", payFine);
+router.get("/", authenticate, getFines);
+router.put("/pay/:id", authenticate, authorize("Admin"), payFine);
 
 module.exports = router;

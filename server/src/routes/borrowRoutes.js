@@ -1,14 +1,17 @@
 const express = require("express");
-const router = express.Router();
 
+const { authenticate } = require("../middleware/authenticate");
+const { authorize } = require("../middleware/authorize");
 const {
   getBorrowings,
   issueBook,
   returnBook,
 } = require("../controllers/borrowController");
 
-router.get("/", getBorrowings);
-router.post("/issue", issueBook);
-router.put("/return/:id", returnBook);
+const router = express.Router();
+
+router.get("/", authenticate, getBorrowings);
+router.post("/issue", authenticate, authorize("Admin"), issueBook);
+router.put("/return/:id", authenticate, authorize("Admin"), returnBook);
 
 module.exports = router;
