@@ -13,10 +13,6 @@ function Fines() {
   const [fines, setFines] = useState([]);
   const [search, setSearch] = useState("");
 
-  useEffect(() => {
-    loadFines();
-  }, []);
-
   const loadFines = async () => {
     try {
       const data = await getFines();
@@ -25,6 +21,27 @@ function Fines() {
       console.error(err);
     }
   };
+
+  useEffect(() => {
+    let ignore = false;
+
+    const fetchFines = async () => {
+      try {
+        const data = await getFines();
+        if (!ignore) {
+          setFines(data);
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    };
+
+    fetchFines();
+
+    return () => {
+      ignore = true;
+    };
+  }, []);
 
   const handlePay = async (id) => {
     try {

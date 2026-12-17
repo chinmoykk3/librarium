@@ -92,20 +92,28 @@ function BorrowForm({ onSuccess }) {
   });
 
   useEffect(() => {
+    let ignore = false;
+
+    const loadData = async () => {
+      try {
+        const booksRes = await getBooks();
+        const membersRes = await getMembers();
+
+        if (!ignore) {
+          setBooks(booksRes.data.filter((book) => Number(book.available) > 0));
+          setMembers(membersRes.data);
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    };
+
     loadData();
+
+    return () => {
+      ignore = true;
+    };
   }, []);
-
-  const loadData = async () => {
-    try {
-      const booksRes = await getBooks();
-      const membersRes = await getMembers();
-
-      setBooks(booksRes.data.filter((book) => Number(book.available) > 0));
-      setMembers(membersRes.data);
-    } catch (err) {
-      console.error(err);
-    }
-  };
 
   const memberOptions = members.map((member) => ({
     value: member.id,

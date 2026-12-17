@@ -14,10 +14,6 @@ function Borrowings() {
   const [borrowings, setBorrowings] = useState([]);
   const [open, setOpen] = useState(false);
 
-  useEffect(() => {
-    loadBorrowings();
-  }, []);
-
   const loadBorrowings = async () => {
     try {
       const res = await getBorrowings();
@@ -26,6 +22,27 @@ function Borrowings() {
       console.error(err);
     }
   };
+
+  useEffect(() => {
+    let ignore = false;
+
+    const fetchBorrowings = async () => {
+      try {
+        const res = await getBorrowings();
+        if (!ignore) {
+          setBorrowings(res.data);
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    };
+
+    fetchBorrowings();
+
+    return () => {
+      ignore = true;
+    };
+  }, []);
 
   const handleReturn = async (id) => {
     const result = await Swal.fire({

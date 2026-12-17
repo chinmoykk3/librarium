@@ -17,27 +17,32 @@ function Settings() {
   });
   const [saving, setSaving] = useState(false);
 
-  const loadSettings = async () => {
-    try {
-      const data = await getSettings();
-      if (data) {
-        setForm({
-          library_name: data.library_name ?? "",
-          library_email: data.library_email ?? "",
-          library_phone: data.library_phone ?? "",
-          library_address: data.library_address ?? "",
-          borrow_days: data.borrow_days ?? "",
-          fine_per_day: data.fine_per_day ?? "",
-          max_books: data.max_books ?? "",
-        });
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
   useEffect(() => {
-    loadSettings();
+    let active = true;
+
+    const fetchInitial = async () => {
+      try {
+        const data = await getSettings();
+        if (active && data) {
+          setForm({
+            library_name: data.library_name ?? "",
+            library_email: data.library_email ?? "",
+            library_phone: data.library_phone ?? "",
+            library_address: data.library_address ?? "",
+            borrow_days: data.borrow_days ?? "",
+            fine_per_day: data.fine_per_day ?? "",
+            max_books: data.max_books ?? "",
+          });
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    };
+
+    fetchInitial();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleChange = (e) => {

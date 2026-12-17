@@ -1,2 +1,5 @@
-export { default } from "../../layouts/ThemeToggle";
-export { ThemeProvider, useTheme } from "../../context/ThemeContext";
+import ThemeToggle from "../../layouts/ThemeToggle";
+
+export default function ThemeContextToggle(props) {
+  return <ThemeToggle {...props} />;
+}

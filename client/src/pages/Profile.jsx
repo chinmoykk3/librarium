@@ -38,7 +38,28 @@ function Profile() {
   };
 
   useEffect(() => {
-    loadProfile();
+    let active = true;
+
+    const fetchInitial = async () => {
+      try {
+        const data = await getProfile();
+        if (active && data) {
+          setForm({
+            full_name: data.full_name || "",
+            email: data.email || "",
+            phone: data.phone || "",
+            role: data.role || "",
+          });
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    };
+
+    fetchInitial();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleChange = (e) => {

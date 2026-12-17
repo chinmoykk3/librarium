@@ -22,10 +22,26 @@ function NotificationDropdown({ onCountChange }) {
   }, []);
 
   useEffect(() => {
-    loadNotifications();
-    const interval = setInterval(loadNotifications, 10000);
-    return () => clearInterval(interval);
-  }, [loadNotifications]);
+    let active = true;
+
+    const fetchInitial = async () => {
+      try {
+        const data = await getNotifications();
+        if (active) {
+          setNotifications(Array.isArray(data) ? data : []);
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    };
+
+    fetchInitial();
+    const interval = setInterval(fetchInitial, 10000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, []);
 
   const unread = notifications.filter((n) => !n.is_read).length;
 

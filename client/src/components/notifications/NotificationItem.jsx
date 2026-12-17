@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
   TbCircleCheck,
   TbAlertSquare,
@@ -5,7 +6,32 @@ import {
   TbCircleX,
 } from "react-icons/tb";
 
+function formatRelativeTime(createdAt, now) {
+  const date = new Date(createdAt);
+  if (Number.isNaN(date.getTime())) return "Just now";
+  if (now === null) return date.toLocaleDateString();
+
+  const diff = Math.floor((now - date.getTime()) / 1000);
+  if (diff < 60) return "Just now";
+  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+
+  return `${Math.floor(diff / 86400)}d ago`;
+}
+
 function NotificationItem({ notification, onRead }) {
+  const [now, setNow] = useState(null);
+
+  useEffect(() => {
+    const update = () => setNow(Date.now());
+    const timer = setTimeout(update, 0);
+    const interval = setInterval(update, 60000);
+    return () => {
+      clearTimeout(timer);
+      clearInterval(interval);
+    };
+  }, []);
+
   const renderIcon = () => {
     switch (notification.type) {
       case "success":
@@ -43,17 +69,6 @@ function NotificationItem({ notification, onRead }) {
     }
   };
 
-  const timeAgo = () => {
-    const date = new Date(notification.created_at);
-    const diff = Math.floor((Date.now() - date.getTime()) / 1000);
-
-    if (Number.isNaN(diff) || diff < 60) return "Just now";
-    if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-    if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
-
-    return `${Math.floor(diff / 86400)}d ago`;
-  };
-
   return (
     <button
       type="button"
@@ -76,7 +91,7 @@ function NotificationItem({ notification, onRead }) {
         </p>
 
         <span className="text-[11px] font-mono tabular-nums text-[var(--text-muted)] mt-1 block">
-          {timeAgo()}
+          {formatRelativeTime(notification.created_at, now)}
         </span>
       </div>
 
