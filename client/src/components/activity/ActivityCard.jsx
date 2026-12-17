@@ -1,29 +1,26 @@
-import { useEffect, useState } from "react";
-import { History, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { TbHistory, TbTrash } from "react-icons/tb";
 
 import ActivityItem from "./ActivityItem";
-
 import { getActivities, clearActivities } from "../../services/activityService";
 
 function ActivityCard() {
   const [activities, setActivities] = useState([]);
 
-  const loadActivities = async () => {
+  const loadActivities = useCallback(async () => {
     try {
       const data = await getActivities();
-      setActivities(data);
+      setActivities(Array.isArray(data) ? data : []);
     } catch (err) {
       console.error(err);
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadActivities();
-
     const interval = setInterval(loadActivities, 5000);
-
     return () => clearInterval(interval);
-  }, []);
+  }, [loadActivities]);
 
   const handleClear = async () => {
     if (!window.confirm("Clear all activities?")) return;
@@ -33,27 +30,33 @@ function ActivityCard() {
   };
 
   return (
-    <div className="bg-[#111827] rounded-3xl border border-gray-800 shadow-xl">
-      <div className="flex justify-between items-center px-6 py-5 border-b border-gray-800">
-        <div className="flex items-center gap-3">
-          <History className="text-cyan-400" size={24} />
-
-          <h2 className="text-white text-xl font-bold">Recent Activity</h2>
+    <div className="bg-[var(--bg-surface)] rounded-[6px] border border-[var(--border-hairline)] overflow-hidden">
+      <div className="flex items-center justify-between px-5 py-3.5 border-b border-[var(--border-hairline)]">
+        <div className="flex items-center gap-2.5">
+          <TbHistory
+            size={18}
+            strokeWidth={1.6}
+            className="text-[var(--text-secondary)]"
+          />
+          <h2 className="text-[16px] leading-[24px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+            Recent Activity
+          </h2>
         </div>
 
         <button
+          type="button"
           onClick={handleClear}
-          className="text-red-400 hover:text-red-300 flex items-center gap-2"
+          className="h-8 px-2.5 rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[12px] font-medium text-[var(--text-secondary)] hover:text-[#B91C1C] dark:hover:text-[#F87171] hover:border-[#FECACA] dark:hover:border-[#7F1D1D] hover:bg-[#FEF2F2] dark:hover:bg-[#450A0A]/30 flex items-center gap-1.5 transition-colors cursor-pointer"
         >
-          <Trash2 size={18} />
-          Clear
+          <TbTrash size={14} strokeWidth={1.6} />
+          <span>Clear</span>
         </button>
       </div>
 
-      <div className="max-h-[500px] overflow-y-auto px-6">
+      <div className="max-h-[480px] overflow-y-auto divide-y divide-[var(--border-hairline)]">
         {activities.length === 0 ? (
-          <div className="py-16 text-center text-gray-500">
-            No activity yet.
+          <div className="py-12 text-center text-[13px] text-[var(--text-muted)]">
+            No recorded activity.
           </div>
         ) : (
           activities.map((activity) => (

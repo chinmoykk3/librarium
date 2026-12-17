@@ -1,8 +1,7 @@
-import { useEffect, useState } from "react";
-import { CheckCheck, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { TbChecks, TbTrash } from "react-icons/tb";
 
 import NotificationItem from "./NotificationItem";
-
 import {
   getNotifications,
   markRead,
@@ -10,62 +9,67 @@ import {
   clearNotifications,
 } from "../../services/notificationService";
 
-function NotificationDropdown() {
+function NotificationDropdown({ onCountChange }) {
   const [notifications, setNotifications] = useState([]);
 
-  const loadNotifications = async () => {
+  const loadNotifications = useCallback(async () => {
     try {
       const data = await getNotifications();
-      setNotifications(data);
+      setNotifications(Array.isArray(data) ? data : []);
     } catch (err) {
       console.error(err);
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadNotifications();
-
     const interval = setInterval(loadNotifications, 10000);
-
     return () => clearInterval(interval);
-  }, []);
+  }, [loadNotifications]);
 
   const unread = notifications.filter((n) => !n.is_read).length;
 
   const handleRead = async (id) => {
     await markRead(id);
-    loadNotifications();
+    await loadNotifications();
+    onCountChange?.();
   };
 
   const handleMarkAll = async () => {
     await markAllRead();
-    loadNotifications();
+    await loadNotifications();
+    onCountChange?.();
   };
 
   const handleClear = async () => {
     if (!window.confirm("Clear all notifications?")) return;
 
     await clearNotifications();
-    loadNotifications();
+    await loadNotifications();
+    onCountChange?.();
   };
 
   return (
-    <div className="absolute right-0 top-16 w-[420px] bg-[#111827] rounded-2xl border border-gray-700 shadow-2xl overflow-hidden z-50">
-      {/* Header */}
+    <div className="absolute right-0 top-11 w-[360px] max-w-[calc(100vw-2rem)] bg-[var(--bg-surface)] rounded-[6px] border border-[var(--border-strong)] shadow-xl overflow-hidden z-50">
+      <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border-hairline)]">
+        <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">
+          Notifications
+        </h2>
 
-      <div className="flex justify-between items-center px-6 py-5 border-b border-gray-700">
-        <h2 className="text-white text-xl font-bold">Notifications</h2>
-
-        <span className="bg-red-500 text-white px-3 py-1 rounded-full text-sm">
+        <span
+          className={`rounded-[2px] px-1.5 py-0.5 text-[11px] leading-none font-mono font-semibold tabular-nums ${
+            unread > 0
+              ? "bg-[#DC2626] text-white"
+              : "bg-[var(--bg-elevated)] border border-[var(--border-hairline)] text-[var(--text-secondary)]"
+          }`}
+        >
           {unread}
         </span>
       </div>
 
-      {/* List */}
-
-      <div className="max-h-[420px] overflow-y-auto">
+      <div className="max-h-[380px] overflow-y-auto divide-y divide-[var(--border-hairline)]">
         {notifications.length === 0 ? (
-          <div className="text-center py-14 text-gray-400">
+          <div className="py-10 text-center text-[13px] text-[var(--text-muted)]">
             No notifications
           </div>
         ) : (
@@ -79,23 +83,23 @@ function NotificationDropdown() {
         )}
       </div>
 
-      {/* Footer */}
-
-      <div className="flex border-t border-gray-700">
+      <div className="flex border-t border-[var(--border-hairline)] bg-[var(--bg-elevated)] divide-x divide-[var(--border-hairline)]">
         <button
+          type="button"
           onClick={handleMarkAll}
-          className="flex-1 flex justify-center items-center gap-2 py-4 hover:bg-[#1F2937] text-cyan-400"
+          className="flex-1 flex items-center justify-center gap-1.5 py-2.5 text-[12px] font-medium text-[#1D4ED8] dark:text-[#60A5FA] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer"
         >
-          <CheckCheck size={18} />
-          Mark All
+          <TbChecks size={15} strokeWidth={1.6} />
+          <span>Mark all read</span>
         </button>
 
         <button
+          type="button"
           onClick={handleClear}
-          className="flex-1 flex justify-center items-center gap-2 py-4 hover:bg-[#1F2937] text-red-400"
+          className="flex-1 flex items-center justify-center gap-1.5 py-2.5 text-[12px] font-medium text-[#B91C1C] dark:text-[#F87171] hover:bg-[#FEF2F2] dark:hover:bg-[#450A0A]/30 transition-colors cursor-pointer"
         >
-          <Trash2 size={18} />
-          Clear All
+          <TbTrash size={15} strokeWidth={1.6} />
+          <span>Clear</span>
         </button>
       </div>
     </div>

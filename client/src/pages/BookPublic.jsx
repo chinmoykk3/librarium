@@ -1,84 +1,190 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
+import { TbBook2, TbAlertSquare } from "react-icons/tb";
+
 import api from "../services/api";
+import LibrariumLogo from "../components/layout/LibrariumLogo";
+import ThemeToggle from "../layouts/ThemeToggle";
 
 function BookPublic() {
   const { id } = useParams();
 
   const [book, setBook] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [imgFailed, setImgFailed] = useState(false);
 
   useEffect(() => {
+    let active = true;
+
+    const loadBook = async () => {
+      try {
+        setLoading(true);
+        setError("");
+        setImgFailed(false);
+        const res = await api.get(`/books/${id}`);
+        if (active) {
+          setBook(res.data);
+        }
+      } catch (err) {
+        console.error(err);
+        if (active) {
+          setError("Catalog record could not be located.");
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+
     loadBook();
-  }, []);
+    return () => {
+      active = false;
+    };
+  }, [id]);
 
-  const loadBook = async () => {
-    try {
-      const res = await api.get(`/books/${id}`);
-      setBook(res.data);
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  if (!book) {
-    return (
-      <div className="min-h-screen bg-slate-900 flex justify-center items-center text-white">
-        Loading...
-      </div>
-    );
-  }
+  const formattedRecordId = `REC-${String(id || "0").padStart(4, "0")}`;
 
   return (
-    <div className="min-h-screen bg-slate-900 flex justify-center items-center p-8">
-      <div className="bg-[#111827] rounded-3xl p-8 max-w-4xl w-full shadow-2xl">
-        <div className="grid md:grid-cols-2 gap-10">
-          <img
-            src={
-              book.image
-                ? `http://localhost:5000/uploads/${book.image}`
-                : "https://placehold.co/400x600?text=No+Cover"
-            }
-            alt={book.title}
-            className="rounded-2xl h-[500px] object-cover w-full"
+    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col">
+      <header className="h-14 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 sm:px-8 flex items-center justify-between">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <LibrariumLogo
+            size={22}
+            className="text-[#1D4ED8] dark:text-[#2563EB] shrink-0"
           />
+          <span className="font-serif font-semibold text-[15px] tracking-tight text-[var(--text-primary)]">
+            LIBRARIUM
+          </span>
+          <span className="hidden sm:inline text-[var(--border-strong)]">/</span>
+          <span className="hidden sm:inline text-[13px] font-medium text-[var(--text-secondary)] truncate">
+            Librarium Public Catalog Record
+          </span>
+        </div>
 
-          <div>
-            <h1 className="text-5xl font-bold text-white">{book.title}</h1>
+        <div className="flex items-center gap-3">
+          <span className="font-mono text-[12px] tabular-nums text-[var(--text-muted)]">
+            {formattedRecordId}
+          </span>
+          <ThemeToggle />
+        </div>
+      </header>
 
-            <h2 className="text-cyan-400 mt-3 text-2xl">{book.author}</h2>
-
-            <div className="mt-8 space-y-4">
-              <p className="text-gray-300">
-                <b>Category:</b> {book.category}
-              </p>
-
-              <p className="text-gray-300">
-                <b>ISBN:</b> {book.isbn}
-              </p>
-
-              <p className="text-gray-300">
-                <b>Published:</b> {book.published_year}
-              </p>
-
-              <p className="text-gray-300">
-                <b>Available:</b> {book.available}
-              </p>
-            </div>
-
-            <div className="mt-10">
-              {book.available > 0 ? (
-                <span className="bg-green-600 px-5 py-2 rounded-full text-white">
-                  Available
-                </span>
-              ) : (
-                <span className="bg-red-600 px-5 py-2 rounded-full text-white">
-                  Out of Stock
-                </span>
-              )}
+      <main className="flex-1 w-full max-w-[960px] mx-auto px-4 sm:px-8 py-10">
+        {loading ? (
+          <div className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[6px] p-12 text-center">
+            <p className="font-mono text-[13px] text-[var(--text-muted)]">
+              Retrieving catalog record {formattedRecordId}...
+            </p>
+          </div>
+        ) : error || !book ? (
+          <div className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[6px] p-10 text-center">
+            <div className="inline-flex items-center gap-2 text-[#B91C1C] dark:text-[#F87171] text-[14px] font-medium">
+              <TbAlertSquare size={18} strokeWidth={1.6} />
+              <span>{error || "Catalog record unavailable."}</span>
             </div>
           </div>
-        </div>
-      </div>
+        ) : (
+          <article className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[6px] p-6 sm:p-8">
+            <div className="grid md:grid-cols-[260px_1fr] gap-8 items-start">
+              {/* 2:3 Monograph Cover */}
+              <div className="aspect-[2/3] w-full max-w-[260px] mx-auto md:mx-0 rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] overflow-hidden flex items-center justify-center">
+                {book.image && !imgFailed ? (
+                  <img
+                    src={`http://localhost:5000/uploads/${book.image}`}
+                    alt={book.title}
+                    onError={() => setImgFailed(true)}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="flex flex-col items-center gap-2 text-[var(--text-muted)] px-4 text-center">
+                    <TbBook2 size={36} strokeWidth={1.6} />
+                    <span className="font-mono text-[11px] uppercase tracking-[0.06em]">
+                      No Cover Plate
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* Monograph Details */}
+              <div className="min-w-0">
+                <div className="mb-4">
+                  {Number(book.available) > 0 ? (
+                    <div className="inline-flex items-center gap-2 rounded-[2px] border border-[#BBF7D0] dark:border-[#065F46] bg-[#F0FDF4] dark:bg-[#064E3B]/40 px-3 py-1.5 text-[12px] font-medium tracking-[0.02em] text-[#15803D] dark:text-[#34D399]">
+                      <span className="w-1.5 h-1.5 rounded-[1px] bg-[#15803D] dark:bg-[#34D399]" />
+                      <span>Available for Circulation</span>
+                    </div>
+                  ) : (
+                    <div className="inline-flex items-center gap-2 rounded-[2px] border border-[#FECACA] dark:border-[#7F1D1D] bg-[#FEF2F2] dark:bg-[#450A0A]/40 px-3 py-1.5 text-[12px] font-medium tracking-[0.02em] text-[#B91C1C] dark:text-[#F87171]">
+                      <span className="w-1.5 h-1.5 rounded-[1px] bg-[#B91C1C] dark:bg-[#F87171]" />
+                      <span>Currently Checked Out</span>
+                    </div>
+                  )}
+                </div>
+
+                <h1 className="font-serif text-[28px] sm:text-[32px] font-semibold leading-[1.2] tracking-tight text-[var(--text-primary)]">
+                  {book.title}
+                </h1>
+
+                <p className="text-[15px] font-medium text-[var(--text-secondary)] mt-2">
+                  {book.author}
+                </p>
+
+                <dl className="mt-6 border border-[var(--border-hairline)] rounded-[4px] overflow-hidden divide-y divide-[var(--border-hairline)]">
+                  <div className="grid grid-cols-[150px_1fr] bg-[var(--bg-surface)]">
+                    <dt className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-secondary)] bg-[var(--bg-elevated)] border-r border-[var(--border-hairline)]">
+                      Author
+                    </dt>
+                    <dd className="px-4 py-3 text-[14px] text-[var(--text-primary)]">
+                      {book.author || "—"}
+                    </dd>
+                  </div>
+
+                  <div className="grid grid-cols-[150px_1fr] bg-[var(--bg-surface)]">
+                    <dt className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-secondary)] bg-[var(--bg-elevated)] border-r border-[var(--border-hairline)]">
+                      Category
+                    </dt>
+                    <dd className="px-4 py-3 text-[14px]">
+                      <span className="inline-block rounded-[2px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[12px] font-medium text-[var(--text-secondary)]">
+                        {book.category || "Uncategorized"}
+                      </span>
+                    </dd>
+                  </div>
+
+                  <div className="grid grid-cols-[150px_1fr] bg-[var(--bg-surface)]">
+                    <dt className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-secondary)] bg-[var(--bg-elevated)] border-r border-[var(--border-hairline)]">
+                      ISBN-13
+                    </dt>
+                    <dd className="px-4 py-3 font-mono text-[13px] tabular-nums text-[var(--text-primary)]">
+                      {book.isbn || "—"}
+                    </dd>
+                  </div>
+
+                  <div className="grid grid-cols-[150px_1fr] bg-[var(--bg-surface)]">
+                    <dt className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-secondary)] bg-[var(--bg-elevated)] border-r border-[var(--border-hairline)]">
+                      Publication Year
+                    </dt>
+                    <dd className="px-4 py-3 font-mono text-[13px] tabular-nums text-[var(--text-primary)]">
+                      {book.published_year || "—"}
+                    </dd>
+                  </div>
+
+                  <div className="grid grid-cols-[150px_1fr] bg-[var(--bg-surface)]">
+                    <dt className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-secondary)] bg-[var(--bg-elevated)] border-r border-[var(--border-hairline)]">
+                      Copies Available
+                    </dt>
+                    <dd className="px-4 py-3 font-mono text-[13px] tabular-nums text-[var(--text-primary)]">
+                      {book.available ?? 0}
+                      {book.quantity ? ` / ${book.quantity}` : ""}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+            </div>
+          </article>
+        )}
+      </main>
     </div>
   );
 }
