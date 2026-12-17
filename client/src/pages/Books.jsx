@@ -46,10 +46,6 @@ function Books() {
 
   const booksPerPage = 10;
 
-  useEffect(() => {
-    loadBooks();
-  }, []);
-
   const loadBooks = async () => {
     try {
       const res = await getBooks();
@@ -58,6 +54,27 @@ function Books() {
       console.error(err);
     }
   };
+
+  useEffect(() => {
+    let ignore = false;
+
+    const fetchBooks = async () => {
+      try {
+        const res = await getBooks();
+        if (!ignore) {
+          setBooks(res.data);
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    };
+
+    fetchBooks();
+
+    return () => {
+      ignore = true;
+    };
+  }, []);
 
   const handleDelete = async (book) => {
     const result = await Swal.fire({

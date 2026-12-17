@@ -16,10 +16,6 @@ function Members() {
   const [selectedMember, setSelectedMember] = useState(null);
   const [search, setSearch] = useState("");
 
-  useEffect(() => {
-    loadMembers();
-  }, []);
-
   const loadMembers = async () => {
     try {
       const res = await getMembers();
@@ -28,6 +24,27 @@ function Members() {
       console.error(err);
     }
   };
+
+  useEffect(() => {
+    let ignore = false;
+
+    const fetchMembers = async () => {
+      try {
+        const res = await getMembers();
+        if (!ignore) {
+          setMembers(res.data);
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    };
+
+    fetchMembers();
+
+    return () => {
+      ignore = true;
+    };
+  }, []);
 
   const handleDelete = async (member) => {
     const result = await Swal.fire({
