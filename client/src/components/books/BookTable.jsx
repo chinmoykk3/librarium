@@ -1,14 +1,11 @@
 import { useState } from "react";
 import { TbEye, TbPencil, TbQrcode, TbTrash, TbBook2 } from "react-icons/tb";
+import { getUploadUrl } from "../../utils/env";
 
 function BookCoverThumb({ image, title }) {
   const [failed, setFailed] = useState(false);
 
-  const src = image
-    ? image.startsWith("http")
-      ? image
-      : `http://localhost:5000/uploads/${image}`
-    : null;
+  const src = getUploadUrl(image);
 
   if (!src || failed) {
     return (

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { TbEye, TbEyeOff, TbAlertSquare } from "react-icons/tb";
 
-import api from "../../services/api";
+import api from "../../api/axios";
 import { useAuth } from "../../context/AuthContext";
 
 function LoginForm() {
