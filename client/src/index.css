@@ -1,5 +1,44 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "IBM Plex Sans", "Inter", system-ui, -apple-system, sans-serif;
+  --font-serif: "IBM Plex Serif", Georgia, serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root,
+.dark {
+  --bg-canvas: #0B0F14;
+  --bg-surface: #11161D;
+  --bg-elevated: #171E27;
+  --bg-subtle: #1D2632;
+  --border-hairline: #232D3B;
+  --border-strong: #334155;
+  --text-primary: #F1F5F9;
+  --text-secondary: #94A3B8;
+  --text-muted: #64748B;
+  --accent-primary: #2563EB;
+  --accent-primary-hover: #1D4ED8;
+  color-scheme: dark;
+}
+
+.light {
+  --bg-canvas: #F8FAFC;
+  --bg-surface: #FFFFFF;
+  --bg-elevated: #F1F5F9;
+  --bg-subtle: #E2E8F0;
+  --border-hairline: #E2E8F0;
+  --border-strong: #CBD5E1;
+  --text-primary: #0F172A;
+  --text-secondary: #475569;
+  --text-muted: #64748B;
+  --accent-primary: #1D4ED8;
+  --accent-primary-hover: #1E40AF;
+  color-scheme: light;
+}
+
 html,
 body,
 #root {
@@ -9,7 +48,119 @@ body,
 
 body {
   margin: 0;
-  background: #09090b;
-  color: white;
-  font-family: Inter, sans-serif;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+@layer utilities {
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@keyframes librarium-indeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+
+.librarium-loader-bar {
+  animation: librarium-indeterminate 1.2s ease-in-out infinite;
+}
+
+/* SweetAlert2 Institutional Theme Overrides (Section 7.6) */
+.swal2-popup {
+  background: var(--bg-surface) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--border-strong) !important;
+  border-radius: 6px !important;
+  font-family: var(--font-sans) !important;
+  box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.35), 0 8px 10px -6px rgb(0 0 0 / 0.25) !important;
+}
+
+.swal2-title {
+  color: var(--text-primary) !important;
+  font-size: 1.125rem !important;
+  font-weight: 600 !important;
+}
+
+.swal2-html-container {
+  color: var(--text-secondary) !important;
+  font-size: 0.875rem !important;
+}
+
+.swal2-input,
+.swal2-select,
+.swal2-textarea {
+  background: var(--bg-elevated) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--border-strong) !important;
+  border-radius: 4px !important;
+  box-shadow: none !important;
+}
+
+.swal2-actions button,
+.swal2-styled {
+  border-radius: 4px !important;
+  font-size: 0.8125rem !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+}
+
+.swal2-confirm {
+  background-color: #2563EB;
+  color: #ffffff !important;
+}
+
+.swal2-cancel {
+  background-color: #DC2626;
+  color: #ffffff !important;
+}
+
+/* Print Stylesheet (Section 8.8) */
+@media print {
+  aside,
+  header,
+  button,
+  [role="button"],
+  .no-print {
+    display: none !important;
+  }
+
+  html,
+  body,
+  #root,
+  main {
+    background: #ffffff !important;
+    color: #0F172A !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+  }
+
+  * {
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    background: #ffffff !important;
+    color: #0F172A !important;
+  }
+
+  th,
+  td {
+    border: 1px solid #000000 !important;
+    color: #0F172A !important;
+    background: #ffffff !important;
+  }
 }
