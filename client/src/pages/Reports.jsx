@@ -2,16 +2,24 @@ import { useEffect, useState } from "react";
 
 import MainLayout from "../layouts/MainLayout";
 
+import ReportHeader from "../components/reports/ReportHeader";
 import ReportStats from "../components/reports/ReportStats";
 import ReportFilters from "../components/reports/ReportFilters";
 import ReportTable from "../components/reports/ReportTable";
-import ExportButtons from "../components/reports/ExportButtons";
 import ReportCharts from "../components/reports/ReportCharts";
+import Loader from "../components/common/Loader";
 
 import { getReports } from "../services/reportService";
 
+const INITIAL_FILTERS = {
+  fromDate: "",
+  toDate: "",
+  scope: "all",
+};
+
 function Reports() {
   const [reports, setReports] = useState(null);
+  const [filters, setFilters] = useState(INITIAL_FILTERS);
 
   useEffect(() => {
     loadReports();
@@ -26,30 +34,32 @@ function Reports() {
     }
   };
 
-  if (!reports)
+  if (!reports) {
     return (
       <MainLayout>
-        <div className="text-white text-xl">Loading...</div>
+        <Loader />
       </MainLayout>
     );
+  }
 
   return (
     <MainLayout>
-      <div className="flex justify-between items-center mb-8">
-        <h1 className="text-4xl font-bold text-white">Reports & Analytics</h1>
-
-        <ExportButtons reports={reports} />
-      </div>
+      <ReportHeader reports={reports} filters={filters} />
 
       <ReportStats reports={reports} />
 
       <ReportCharts reports={reports} />
-      <div className="mt-8">
-        <ReportFilters />
+
+      <div className="mt-6">
+        <ReportFilters
+          filters={filters}
+          onApply={(next) => setFilters(next)}
+          onReset={() => setFilters(INITIAL_FILTERS)}
+        />
       </div>
 
-      <div className="mt-8">
-        <ReportTable reports={reports} />
+      <div className="mt-6">
+        <ReportTable reports={reports} filters={filters} />
       </div>
     </MainLayout>
   );

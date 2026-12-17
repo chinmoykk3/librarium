@@ -1,65 +1,81 @@
-import Card from "../common/Card";
-import { AlertTriangle, BookOpen, UserRound } from "lucide-react";
+import { Link } from "react-router-dom";
+import { TbAlertSquare, TbArrowRight, TbCheck, TbUser } from "react-icons/tb";
 
 function OverdueBooks({ books = [] }) {
+  const sortedBooks = [...books].sort(
+    (a, b) => (Number(b.overdueDays) || 0) - (Number(a.overdueDays) || 0)
+  );
+
   return (
-    <Card>
-      {/* Header */}
-      <div className="flex items-center gap-3 mb-6">
-        <div className="bg-red-500/20 p-3 rounded-xl">
-          <AlertTriangle className="text-red-400" size={24} />
-        </div>
-
+    <div className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[6px] overflow-hidden flex flex-col">
+      <div className="px-5 py-4 border-b border-[var(--border-hairline)] flex items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-white">Overdue Books</h2>
-
-          <p className="text-gray-400 text-sm">
-            Books that require immediate attention
+          <div className="flex items-center gap-2">
+            <TbAlertSquare
+              size={18}
+              strokeWidth={1.6}
+              className="text-[#B91C1C] dark:text-[#F87171] shrink-0"
+            />
+            <h2 className="text-[16px] leading-[24px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+              Overdue Returns
+            </h2>
+          </div>
+          <p className="text-[12px] leading-[16px] text-[var(--text-secondary)] mt-0.5">
+            Sorted descending by days past scheduled return
           </p>
         </div>
+
+        <Link
+          to="/borrowings"
+          className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#1D4ED8] dark:text-[#60A5FA] hover:underline shrink-0"
+        >
+          <span>View Ledger</span>
+          <TbArrowRight size={14} strokeWidth={1.6} />
+        </Link>
       </div>
 
-      {books.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-10">
-          <AlertTriangle size={48} className="text-green-500 mb-3" />
-
-          <p className="text-green-400 font-medium">No overdue books 🎉</p>
+      {sortedBooks.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-10 px-5 text-center gap-2">
+          <div className="w-8 h-8 rounded-[4px] border border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D] dark:border-[#065F46] dark:bg-[#064E3B]/40 dark:text-[#34D399] flex items-center justify-center">
+            <TbCheck size={18} strokeWidth={1.6} />
+          </div>
+          <p className="text-[13px] font-medium text-[var(--text-primary)]">
+            No overdue loans on record
+          </p>
+          <p className="text-[12px] text-[var(--text-secondary)]">
+            All active circulations are within their due window.
+          </p>
         </div>
       ) : (
-        <div className="space-y-4">
-          {books.map((book, index) => (
+        <div className="divide-y divide-[var(--border-hairline)]">
+          {sortedBooks.map((book, index) => (
             <div
-              key={index}
-              className="bg-[#1F2937] rounded-xl p-4 hover:bg-[#273549] transition"
+              key={book.id || `${book.title}-${index}`}
+              className="px-5 py-3 flex items-center justify-between gap-4 hover:bg-[var(--bg-elevated)]/70 transition-colors"
             >
-              <div className="flex justify-between items-start">
-                <div className="flex gap-4">
-                  <div className="w-12 h-12 rounded-xl bg-red-500/20 flex items-center justify-center">
-                    <BookOpen className="text-red-400" size={22} />
-                  </div>
-
-                  <div>
-                    <h3 className="text-white font-semibold">{book.title}</h3>
-
-                    <div className="flex items-center gap-2 mt-1">
-                      <UserRound size={14} className="text-gray-400" />
-
-                      <span className="text-gray-400 text-sm">
-                        {book.full_name}
-                      </span>
-                    </div>
-                  </div>
+              <div className="min-w-0">
+                <div className="text-[14px] leading-[20px] font-medium text-[var(--text-primary)] truncate">
+                  {book.title}
                 </div>
-
-                <span className="bg-red-500 text-white text-xs px-3 py-1 rounded-full">
-                  {book.overdueDays} Days
-                </span>
+                <div className="flex items-center gap-1.5 text-[12px] leading-[16px] text-[var(--text-secondary)] mt-0.5 truncate">
+                  <TbUser
+                    size={13}
+                    strokeWidth={1.6}
+                    className="shrink-0 text-[var(--text-muted)]"
+                  />
+                  <span className="truncate">{book.full_name}</span>
+                </div>
               </div>
+
+              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[2px] border border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C] dark:border-[#7F1D1D] dark:bg-[#450A0A]/40 dark:text-[#F87171] font-mono text-[11px] font-medium tabular-nums shrink-0">
+                <span className="w-1.5 h-1.5 rounded-[1px] bg-[#B91C1C] dark:bg-[#F87171]" />
+                {Number(book.overdueDays || 0)} Days
+              </span>
             </div>
           ))}
         </div>
       )}
-    </Card>
+    </div>
   );
 }
 

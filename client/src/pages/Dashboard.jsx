@@ -47,20 +47,20 @@ function Dashboard() {
       <StatsGrid dashboard={dashboard} />
 
       <AnalyticsGrid dashboard={dashboard} />
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 mt-8">
+
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 mt-6">
         <RecentBooks books={dashboard.recentBooks} />
         <RecentMembers members={dashboard.recentMembers} />
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 mt-8">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 mt-6">
         <RecentBorrowings borrowings={dashboard.recentBorrowings} />
-
         <QuickActions />
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 mt-8">
-        <MostBorrowedBooks books={dashboard.mostBorrowedBooks} />{" "}
-        <OverdueBooks books={dashboard.overdueList} />{" "}
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 mt-6">
+        <MostBorrowedBooks books={dashboard.mostBorrowedBooks} />
+        <OverdueBooks books={dashboard.overdueList} />
       </div>
     </MainLayout>
   );

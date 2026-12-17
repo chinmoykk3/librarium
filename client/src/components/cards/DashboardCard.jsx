@@ -1,45 +1,31 @@
-import { motion } from "framer-motion";
-
-function DashboardCard({ title, value, icon, color }) {
+function DashboardCard({ title, value, icon, caption, accent = false }) {
   return (
-    <motion.div
-      whileHover={{
-        y: -5,
-      }}
-      className="
-      rounded-2xl
-      bg-[#111827]
-      border
-      border-cyan-500/20
-      p-6
-      shadow-lg
-      "
+    <div
+      className={`bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[6px] p-5 ${
+        accent ? "border-l-2 border-l-[#B91C1C] dark:border-l-[#DC2626]" : ""
+      }`}
     >
-      <div className="flex justify-between items-center">
-        <div>
-          <p className="text-gray-400">{title}</p>
-
-          <h2 className="text-4xl font-bold mt-2 text-white">{value}</h2>
-        </div>
-
-        <div
-          className="
-          h-16
-          w-16
-          rounded-2xl
-          flex
-          items-center
-          justify-center
-          text-3xl
-          "
-          style={{
-            background: color,
-          }}
-        >
-          {icon}
-        </div>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] leading-[16px] font-semibold uppercase tracking-[0.06em] text-[var(--text-secondary)]">
+          {title}
+        </span>
+        {icon && (
+          <span className="text-[var(--text-secondary)] inline-flex items-center justify-center">
+            {icon}
+          </span>
+        )}
       </div>
-    </motion.div>
+
+      <div className="mt-3 text-[28px] leading-[34px] font-semibold tracking-[-0.02em] tabular-nums text-[var(--text-primary)]">
+        {typeof value === "number" ? value.toLocaleString("en-IN") : value}
+      </div>
+
+      {caption && (
+        <div className="mt-3 pt-2.5 border-t border-[var(--border-hairline)] text-[12px] leading-[16px] text-[var(--text-secondary)]">
+          {caption}
+        </div>
+      )}
+    </div>
   );
 }
 

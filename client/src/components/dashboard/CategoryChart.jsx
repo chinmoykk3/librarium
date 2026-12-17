@@ -1,77 +1,98 @@
 import {
-  ResponsiveContainer,
-  PieChart,
-  Pie,
   Cell,
-  Tooltip,
   Legend,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
 } from "recharts";
-
-import { PieChart as PieChartIcon } from "lucide-react";
-
-const COLORS = [
-  "#06B6D4",
-  "#3B82F6",
-  "#10B981",
-  "#F59E0B",
-  "#EF4444",
-  "#8B5CF6",
-  "#EC4899",
-  "#14B8A6",
-];
+import { TbChartDonut } from "react-icons/tb";
+import { CHART_PALETTE } from "../../utils/chartPalette";
+import { useTheme } from "../../context/ThemeContext";
 
 function CategoryChart({ data = [] }) {
+  const isLight = useTheme()?.theme === "light";
+
+  const surfaceColor = isLight ? "#FFFFFF" : "#11161D";
+  const tickColor = isLight ? "#475569" : "#94A3B8";
+  const tooltipBg = isLight ? "#FFFFFF" : "#171E27";
+  const tooltipBorder = isLight ? "#CBD5E1" : "#334155";
+  const tooltipText = isLight ? "#0F172A" : "#F1F5F9";
+
   return (
-    <div className="bg-[#111827] rounded-2xl p-6 h-[430px] border border-gray-800 shadow-lg hover:border-cyan-500 transition duration-300">
-      {/* Header */}
-      <div className="flex items-center gap-3 mb-6">
-        <div className="bg-purple-500/20 p-3 rounded-xl">
-          <PieChartIcon className="text-purple-400" size={24} />
-        </div>
-
+    <div className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[6px] p-5 h-[400px] flex flex-col">
+      <div className="flex items-start justify-between gap-3 pb-4 mb-4 border-b border-[var(--border-hairline)]">
         <div>
-          <h2 className="text-2xl font-bold text-white">Books by Category</h2>
-
-          <p className="text-gray-400 text-sm">
-            Distribution of books across categories
+          <div className="flex items-center gap-2">
+            <TbChartDonut
+              size={18}
+              strokeWidth={1.6}
+              className="text-[var(--text-secondary)] shrink-0"
+            />
+            <h3 className="text-[16px] leading-[24px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+              Catalog by Category
+            </h3>
+          </div>
+          <p className="text-[12px] leading-[16px] text-[var(--text-secondary)] mt-0.5">
+            Distribution of holdings across subject classifications
           </p>
         </div>
       </div>
 
       {data.length === 0 ? (
-        <div className="h-[300px] flex items-center justify-center text-gray-500">
-          No category data available.
+        <div className="flex-1 flex flex-col items-center justify-center text-[var(--text-secondary)] text-[13px] gap-2">
+          <TbChartDonut
+            size={24}
+            strokeWidth={1.6}
+            className="text-[var(--text-muted)]"
+          />
+          <span>No category distribution data available.</span>
         </div>
       ) : (
-        <ResponsiveContainer width="100%" height="80%">
-          <PieChart>
-            <Pie
-              data={data}
-              dataKey="total"
-              nameKey="category"
-              outerRadius={110}
-              innerRadius={55}
-              paddingAngle={3}
-              label
-              animationDuration={1000}
-            >
-              {data.map((entry, index) => (
-                <Cell key={index} fill={COLORS[index % COLORS.length]} />
-              ))}
-            </Pie>
+        <div className="flex-1 min-h-0 tabular-nums">
+          <ResponsiveContainer width="100%" height="100%">
+            <PieChart>
+              <Pie
+                data={data}
+                dataKey="total"
+                nameKey="category"
+                cx="50%"
+                cy="48%"
+                outerRadius={100}
+                innerRadius={56}
+                paddingAngle={2}
+                stroke={surfaceColor}
+                strokeWidth={1}
+              >
+                {data.map((entry, index) => (
+                  <Cell
+                    key={entry.category || index}
+                    fill={CHART_PALETTE[index % CHART_PALETTE.length]}
+                  />
+                ))}
+              </Pie>
 
-            <Tooltip
-              contentStyle={{
-                backgroundColor: "#1F2937",
-                border: "1px solid #374151",
-                borderRadius: "12px",
-                color: "#fff",
-              }}
-            />
+              <Tooltip
+                contentStyle={{
+                  backgroundColor: tooltipBg,
+                  border: `1px solid ${tooltipBorder}`,
+                  borderRadius: "4px",
+                  color: tooltipText,
+                  fontSize: "12px",
+                  fontFamily: "var(--font-mono)",
+                }}
+              />
 
-            <Legend />
-          </PieChart>
-        </ResponsiveContainer>
+              <Legend
+                wrapperStyle={{
+                  fontSize: "12px",
+                  color: tickColor,
+                  paddingTop: "8px",
+                }}
+              />
+            </PieChart>
+          </ResponsiveContainer>
+        </div>
       )}
     </div>
   );
