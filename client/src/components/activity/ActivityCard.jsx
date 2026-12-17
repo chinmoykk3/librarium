@@ -17,10 +17,26 @@ function ActivityCard() {
   }, []);
 
   useEffect(() => {
-    loadActivities();
-    const interval = setInterval(loadActivities, 5000);
-    return () => clearInterval(interval);
-  }, [loadActivities]);
+    let active = true;
+
+    const fetchInitial = async () => {
+      try {
+        const data = await getActivities();
+        if (active) {
+          setActivities(Array.isArray(data) ? data : []);
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    };
+
+    fetchInitial();
+    const interval = setInterval(fetchInitial, 5000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, []);
 
   const handleClear = async () => {
     if (!window.confirm("Clear all activities?")) return;

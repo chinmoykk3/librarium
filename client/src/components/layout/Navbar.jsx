@@ -78,10 +78,27 @@ function Navbar({ onMenuClick }) {
   }, [keyword]);
 
   useEffect(() => {
-    loadUnread();
-    const interval = setInterval(loadUnread, 10000);
-    return () => clearInterval(interval);
-  }, [loadUnread]);
+    let active = true;
+
+    const fetchUnread = async () => {
+      try {
+        const data = await getNotifications();
+        if (active) {
+          const list = Array.isArray(data) ? data : [];
+          setUnreadCount(list.filter((n) => !n.is_read).length);
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    };
+
+    fetchUnread();
+    const interval = setInterval(fetchUnread, 10000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, []);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
