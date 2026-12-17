@@ -2,9 +2,20 @@ import { useNavigate } from "react-router-dom";
 import { TbArrowsExchange, TbCalendar, TbReportAnalytics } from "react-icons/tb";
 import { useAuth } from "../../context/AuthContext";
 
+function getStoredUser(authUser) {
+  if (authUser) return authUser;
+  try {
+    const raw = localStorage.getItem("user");
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
 function DashboardHeader() {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const auth = useAuth();
+  const user = getStoredUser(auth?.user);
 
   const now = new Date();
   const isoDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(
