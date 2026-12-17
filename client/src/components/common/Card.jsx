@@ -1,15 +1,8 @@
-function Card({ children, className = "" }) {
+export function Card({ children, className = "", ...props }) {
   return (
     <div
-      className={`
-        bg-[#111827]
-        rounded-2xl
-        shadow-lg
-        p-6
-        border
-        border-gray-800
-        ${className}
-      `}
+      {...props}
+      className={`rounded-[6px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 text-[var(--text-primary)] ${className}`}
     >
       {children}
     </div>

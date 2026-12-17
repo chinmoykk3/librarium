@@ -1,57 +1,72 @@
-import Card from "../common/Card";
-import { BookOpen, ArrowRight } from "lucide-react";
+import { Link } from "react-router-dom";
+import { TbArrowRight, TbBook2 } from "react-icons/tb";
 
 function RecentBooks({ books = [] }) {
-  return (
-    <Card>
-      {/* Header */}
-      <div className="flex justify-between items-center mb-6">
-        <div>
-          <h2 className="text-2xl font-bold text-white">Recent Books</h2>
+  const rows = books.slice(0, 5);
 
-          <p className="text-gray-400 text-sm">
-            Latest books added to the library
+  return (
+    <div className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[6px] overflow-hidden flex flex-col">
+      <div className="px-5 py-4 border-b border-[var(--border-hairline)] flex items-center justify-between gap-4">
+        <div>
+          <h2 className="text-[16px] leading-[24px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+            Recent Books
+          </h2>
+          <p className="text-[12px] leading-[16px] text-[var(--text-secondary)] mt-0.5">
+            Latest additions to the catalog
           </p>
         </div>
 
-        <span className="bg-cyan-500/20 text-cyan-400 px-3 py-1 rounded-full text-sm">
-          {books.length} Books
-        </span>
+        <Link
+          to="/books"
+          className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#1D4ED8] dark:text-[#60A5FA] hover:underline shrink-0"
+        >
+          <span>View All</span>
+          <TbArrowRight size={14} strokeWidth={1.6} />
+        </Link>
       </div>
 
-      {books.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-12">
-          <BookOpen size={48} className="text-gray-600 mb-3" />
-
-          <p className="text-gray-400">No recent books found.</p>
+      {rows.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-10 px-5 text-center gap-2">
+          <TbBook2
+            size={24}
+            strokeWidth={1.6}
+            className="text-[var(--text-muted)]"
+          />
+          <p className="text-[13px] text-[var(--text-secondary)]">
+            No recent catalog records found.
+          </p>
         </div>
       ) : (
-        <div className="space-y-4">
-          {books.map((book, index) => (
+        <div className="divide-y divide-[var(--border-hairline)]">
+          {rows.map((book, index) => (
             <div
-              key={index}
-              className="flex items-center justify-between bg-[#1F2937] rounded-xl p-4 hover:bg-[#273549] transition duration-300"
+              key={book.id || `${book.title}-${index}`}
+              className="px-5 py-3 flex items-center justify-between gap-4 hover:bg-[var(--bg-elevated)]/70 transition-colors"
             >
-              {/* Left */}
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-xl bg-cyan-500/20 flex items-center justify-center">
-                  <BookOpen className="text-cyan-400" size={22} />
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-7 h-7 rounded-[4px] bg-[var(--bg-elevated)] border border-[var(--border-hairline)] flex items-center justify-center shrink-0 text-[var(--text-secondary)]">
+                  <TbBook2 size={15} strokeWidth={1.6} />
                 </div>
 
-                <div>
-                  <h3 className="text-white font-semibold">{book.title}</h3>
-
-                  <p className="text-gray-400 text-sm">{book.author}</p>
+                <div className="min-w-0">
+                  <div className="text-[14px] leading-[20px] font-medium text-[var(--text-primary)] truncate">
+                    {book.title}
+                  </div>
+                  <div className="text-[12px] leading-[16px] text-[var(--text-secondary)] truncate">
+                    {book.author}
+                  </div>
                 </div>
               </div>
 
-              {/* Right */}
-              <ArrowRight size={18} className="text-gray-500" />
+              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[2px] border border-[#CBD5E1] bg-[#F1F5F9] text-[#334155] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#CBD5E1] text-[11px] font-medium tracking-[0.03em] shrink-0">
+                <span className="w-1.5 h-1.5 rounded-[1px] bg-[#475569] dark:bg-[#94A3B8]" />
+                {book.category || "Cataloged"}
+              </span>
             </div>
           ))}
         </div>
       )}
-    </Card>
+    </div>
   );
 }
 

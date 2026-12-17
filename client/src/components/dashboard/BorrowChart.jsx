@@ -1,71 +1,120 @@
 import {
-  ResponsiveContainer,
-  BarChart,
   Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
+  BarChart,
   CartesianGrid,
   Legend,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
 } from "recharts";
-
-import { BarChart3 } from "lucide-react";
+import { TbChartBar } from "react-icons/tb";
+import { useTheme } from "../../context/ThemeContext";
 
 function BorrowChart({ data = [] }) {
+  const isLight = useTheme()?.theme === "light";
+
+  const gridColor = isLight ? "#E2E8F0" : "#232D3B";
+  const axisColor = isLight ? "#CBD5E1" : "#334155";
+  const tickColor = isLight ? "#475569" : "#94A3B8";
+  const tooltipBg = isLight ? "#FFFFFF" : "#171E27";
+  const tooltipBorder = isLight ? "#CBD5E1" : "#334155";
+  const tooltipText = isLight ? "#0F172A" : "#F1F5F9";
+  const cursorFill = isLight
+    ? "rgba(241, 245, 249, 0.75)"
+    : "rgba(29, 38, 50, 0.55)";
+
   return (
-    <div className="bg-[#111827] rounded-2xl p-6 h-[430px] border border-gray-800 shadow-lg hover:border-cyan-500 transition duration-300">
-      {/* Header */}
-      <div className="flex items-center gap-3 mb-6">
-        <div className="bg-cyan-500/20 p-3 rounded-xl">
-          <BarChart3 className="text-cyan-400" size={24} />
-        </div>
-
+    <div className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[6px] p-5 h-[400px] flex flex-col">
+      <div className="flex items-start justify-between gap-3 pb-4 mb-4 border-b border-[var(--border-hairline)]">
         <div>
-          <h2 className="text-2xl font-bold text-white">Monthly Borrowings</h2>
-
-          <p className="text-gray-400 text-sm">
-            Number of books issued each month
+          <div className="flex items-center gap-2">
+            <TbChartBar
+              size={18}
+              strokeWidth={1.6}
+              className="text-[var(--text-secondary)] shrink-0"
+            />
+            <h3 className="text-[16px] leading-[24px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+              Monthly Borrowings
+            </h3>
+          </div>
+          <p className="text-[12px] leading-[16px] text-[var(--text-secondary)] mt-0.5">
+            Volumes issued per calendar month
           </p>
         </div>
       </div>
 
-      {/* Empty State */}
       {data.length === 0 ? (
-        <div className="h-[300px] flex items-center justify-center text-gray-500">
-          No borrowing data available.
+        <div className="flex-1 flex flex-col items-center justify-center text-[var(--text-secondary)] text-[13px] gap-2">
+          <TbChartBar
+            size={24}
+            strokeWidth={1.6}
+            className="text-[var(--text-muted)]"
+          />
+          <span>No borrowing circulation data available.</span>
         </div>
       ) : (
-        <ResponsiveContainer width="100%" height="80%">
-          <BarChart data={data}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
+        <div className="flex-1 min-h-0 tabular-nums">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart
+              data={data}
+              margin={{ top: 8, right: 12, left: -12, bottom: 0 }}
+            >
+              <CartesianGrid
+                stroke={gridColor}
+                strokeDasharray="2 4"
+                vertical={false}
+              />
 
-            <XAxis
-              dataKey="month"
-              stroke="#9CA3AF"
-              tick={{ fill: "#9CA3AF" }}
-            />
+              <XAxis
+                dataKey="month"
+                stroke={axisColor}
+                tick={{ fill: tickColor, fontSize: 12 }}
+                tickLine={false}
+              />
 
-            <YAxis stroke="#9CA3AF" tick={{ fill: "#9CA3AF" }} />
+              <YAxis
+                stroke={axisColor}
+                tick={{
+                  fill: tickColor,
+                  fontSize: 12,
+                  fontFamily: "var(--font-mono)",
+                }}
+                tickLine={false}
+                axisLine={false}
+                allowDecimals={false}
+              />
 
-            <Tooltip
-              contentStyle={{
-                backgroundColor: "#1F2937",
-                border: "1px solid #374151",
-                borderRadius: "12px",
-                color: "#fff",
-              }}
-            />
+              <Tooltip
+                cursor={{ fill: cursorFill }}
+                contentStyle={{
+                  backgroundColor: tooltipBg,
+                  border: `1px solid ${tooltipBorder}`,
+                  borderRadius: "4px",
+                  color: tooltipText,
+                  fontSize: "12px",
+                  fontFamily: "var(--font-mono)",
+                }}
+              />
 
-            <Legend />
+              <Legend
+                wrapperStyle={{
+                  fontSize: "12px",
+                  color: tickColor,
+                  paddingTop: "8px",
+                }}
+              />
 
-            <Bar
-              dataKey="total"
-              fill="#06B6D4"
-              radius={[10, 10, 0, 0]}
-              animationDuration={1000}
-            />
-          </BarChart>
-        </ResponsiveContainer>
+              <Bar
+                dataKey="total"
+                name="Issued Volumes"
+                fill="#2563EB"
+                radius={[2, 2, 0, 0]}
+                maxBarSize={42}
+              />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
       )}
     </div>
   );

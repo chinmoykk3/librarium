@@ -1,67 +1,68 @@
-import Card from "../common/Card";
-import { Trophy, BookOpen } from "lucide-react";
+import { TbBook2 } from "react-icons/tb";
 
 function MostBorrowedBooks({ books = [] }) {
-  const maxBorrow = books.length > 0 ? books[0].totalBorrowed : 1;
+  const maxBorrow =
+    books.length > 0 ? Math.max(...books.map((b) => Number(b.totalBorrowed) || 0), 1) : 1;
 
   return (
-    <Card>
-      {/* Header */}
-      <div className="flex items-center gap-3 mb-6">
-        <div className="bg-yellow-500/20 p-3 rounded-xl">
-          <Trophy className="text-yellow-400" size={24} />
-        </div>
-
+    <div className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[6px] p-5 flex flex-col">
+      <div className="flex items-start justify-between gap-3 pb-4 mb-4 border-b border-[var(--border-hairline)]">
         <div>
-          <h2 className="text-2xl font-bold text-white">Most Borrowed Books</h2>
-
-          <p className="text-gray-400 text-sm">
-            Top performing books in the library
+          <div className="flex items-center gap-2">
+            <TbBook2
+              size={18}
+              strokeWidth={1.6}
+              className="text-[var(--text-secondary)] shrink-0"
+            />
+            <h2 className="text-[16px] leading-[24px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+              Most Borrowed Holdings
+            </h2>
+          </div>
+          <p className="text-[12px] leading-[16px] text-[var(--text-secondary)] mt-0.5">
+            Highest cumulative circulation titles
           </p>
         </div>
       </div>
 
       {books.length === 0 ? (
-        <div className="text-center py-10 text-gray-400">
-          No borrowing statistics available.
+        <div className="py-10 text-center text-[13px] text-[var(--text-secondary)]">
+          No borrowing demand statistics available.
         </div>
       ) : (
-        <div className="space-y-5">
-          {books.map((book, index) => (
-            <div key={index}>
-              <div className="flex justify-between items-center mb-2">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-cyan-500/20 flex items-center justify-center">
-                    <BookOpen className="text-cyan-400" size={18} />
+        <div className="space-y-4">
+          {books.map((book, index) => {
+            const count = Number(book.totalBorrowed) || 0;
+            const widthPct = Math.max(2, Math.min(100, (count / maxBorrow) * 100));
+
+            return (
+              <div key={book.id || `${book.title}-${index}`}>
+                <div className="flex items-center justify-between gap-3 mb-1.5">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="font-mono text-[12px] tabular-nums text-[var(--text-muted)] w-6 shrink-0">
+                      #{String(index + 1).padStart(2, "0")}
+                    </span>
+                    <span className="text-[14px] leading-[20px] font-medium text-[var(--text-primary)] truncate">
+                      {book.title}
+                    </span>
                   </div>
 
-                  <div>
-                    <h3 className="text-white font-medium">{book.title}</h3>
-
-                    <p className="text-gray-400 text-xs">
-                      #{index + 1} Most Borrowed
-                    </p>
-                  </div>
+                  <span className="font-mono text-[13px] font-medium tabular-nums text-[var(--text-primary)] shrink-0">
+                    {count.toLocaleString("en-IN")}
+                  </span>
                 </div>
 
-                <span className="text-cyan-400 font-bold">
-                  {book.totalBorrowed}
-                </span>
+                <div className="w-full bg-[var(--bg-elevated)] border border-[var(--border-hairline)] h-1.5 rounded-[1px] overflow-hidden">
+                  <div
+                    className="bg-[#2563EB] h-full rounded-[1px] transition-all duration-500"
+                    style={{ width: `${widthPct}%` }}
+                  />
+                </div>
               </div>
-
-              <div className="w-full bg-gray-700 rounded-full h-2">
-                <div
-                  className="bg-cyan-500 h-2 rounded-full transition-all duration-700"
-                  style={{
-                    width: `${(book.totalBorrowed / maxBorrow) * 100}%`,
-                  }}
-                />
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
-    </Card>
+    </div>
   );
 }
 

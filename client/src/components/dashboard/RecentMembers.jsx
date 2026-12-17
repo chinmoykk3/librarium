@@ -1,67 +1,72 @@
-import Card from "../common/Card";
-import { UserRound, Crown, ArrowRight } from "lucide-react";
+import { Link } from "react-router-dom";
+import { TbArrowRight, TbUser, TbUsers } from "react-icons/tb";
 
 function RecentMembers({ members = [] }) {
-  return (
-    <Card>
-      {/* Header */}
-      <div className="flex justify-between items-center mb-6">
-        <div>
-          <h2 className="text-2xl font-bold text-white">Recent Members</h2>
+  const rows = members.slice(0, 5);
 
-          <p className="text-gray-400 text-sm">
-            Newly registered library members
+  return (
+    <div className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[6px] overflow-hidden flex flex-col">
+      <div className="px-5 py-4 border-b border-[var(--border-hairline)] flex items-center justify-between gap-4">
+        <div>
+          <h2 className="text-[16px] leading-[24px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+            Recent Members
+          </h2>
+          <p className="text-[12px] leading-[16px] text-[var(--text-secondary)] mt-0.5">
+            Newly enrolled library patrons
           </p>
         </div>
 
-        <span className="bg-green-500/20 text-green-400 px-3 py-1 rounded-full text-sm">
-          {members.length} Members
-        </span>
+        <Link
+          to="/members"
+          className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#1D4ED8] dark:text-[#60A5FA] hover:underline shrink-0"
+        >
+          <span>View All</span>
+          <TbArrowRight size={14} strokeWidth={1.6} />
+        </Link>
       </div>
 
-      {members.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-12">
-          <UserRound size={48} className="text-gray-600 mb-3" />
-
-          <p className="text-gray-400">No recent members found.</p>
+      {rows.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-10 px-5 text-center gap-2">
+          <TbUsers
+            size={24}
+            strokeWidth={1.6}
+            className="text-[var(--text-muted)]"
+          />
+          <p className="text-[13px] text-[var(--text-secondary)]">
+            No recent patron enrollments found.
+          </p>
         </div>
       ) : (
-        <div className="space-y-4">
-          {members.map((member, index) => (
+        <div className="divide-y divide-[var(--border-hairline)]">
+          {rows.map((member, index) => (
             <div
-              key={index}
-              className="flex items-center justify-between bg-[#1F2937] rounded-xl p-4 hover:bg-[#273549] transition duration-300"
+              key={member.id || `${member.full_name}-${index}`}
+              className="px-5 py-3 flex items-center justify-between gap-4 hover:bg-[var(--bg-elevated)]/70 transition-colors"
             >
-              {/* Left */}
-              <div className="flex items-center gap-4">
-                {/* Avatar */}
-                <div className="w-12 h-12 rounded-full bg-green-500/20 flex items-center justify-center">
-                  <UserRound className="text-green-400" size={22} />
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-7 h-7 rounded-[4px] bg-[var(--bg-elevated)] border border-[var(--border-hairline)] flex items-center justify-center shrink-0 text-[var(--text-secondary)]">
+                  <TbUser size={15} strokeWidth={1.6} />
                 </div>
 
-                {/* Details */}
-                <div>
-                  <h3 className="text-white font-semibold">
+                <div className="min-w-0">
+                  <div className="text-[14px] leading-[20px] font-medium text-[var(--text-primary)] truncate">
                     {member.full_name}
-                  </h3>
-
-                  <div className="flex items-center gap-2 mt-1">
-                    <Crown size={14} className="text-yellow-400" />
-
-                    <span className="text-gray-400 text-sm">
-                      {member.membership_type}
-                    </span>
+                  </div>
+                  <div className="text-[12px] leading-[16px] text-[var(--text-secondary)] truncate">
+                    Patron Registry
                   </div>
                 </div>
               </div>
 
-              {/* Right Arrow */}
-              <ArrowRight size={18} className="text-gray-500" />
+              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[2px] border border-[#CBD5E1] bg-[#F1F5F9] text-[#334155] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#CBD5E1] text-[11px] font-medium tracking-[0.03em] shrink-0">
+                <span className="w-1.5 h-1.5 rounded-[1px] bg-[#1D4ED8] dark:bg-[#60A5FA]" />
+                {member.membership_type || "Standard"}
+              </span>
             </div>
           ))}
         </div>
       )}
-    </Card>
+    </div>
   );
 }
 

@@ -1,108 +1,159 @@
-import { NavLink } from "react-router-dom";
-import { FaMoneyBillWave } from "react-icons/fa";
-
+import { NavLink, useNavigate } from "react-router-dom";
 import {
-  LayoutDashboard,
-  BookOpen,
-  Users,
-  Repeat,
-  FileBarChart,
-  Settings,
-  UserCircle,
-  LogOut,
-  Library,
-} from "lucide-react";
+  TbLayoutGrid,
+  TbBook2,
+  TbUsers,
+  TbArrowsExchange,
+  TbCurrencyRupee,
+  TbReportAnalytics,
+  TbSettings,
+  TbUser,
+  TbLogout,
+  TbX,
+} from "react-icons/tb";
 
-const menu = [
-  {
-    name: "Dashboard",
-    path: "/dashboard",
-    icon: LayoutDashboard,
-  },
-  {
-    name: "Books",
-    path: "/books",
-    icon: BookOpen,
-  },
-  {
-    name: "Members",
-    path: "/members",
-    icon: Users,
-  },
-  {
-    name: "Borrowings",
-    path: "/borrowings",
-    icon: Repeat,
-  },
-  {
-    name: "Fines",
-    path: "/fines",
-    icon: FaMoneyBillWave,
-  },
-  {
-    name: "Reports",
-    path: "/reports",
-    icon: FileBarChart,
-  },
-  {
-    name: "Settings",
-    path: "/settings",
-    icon: Settings,
-  },
-  {
-    name: "Profile",
-    path: "/profile",
-    icon: UserCircle,
-  },
+import LibrariumLogo from "./LibrariumLogo";
+import { useAuth } from "../../context/AuthContext";
+
+const operationsNav = [
+  { name: "Dashboard", path: "/dashboard", icon: TbLayoutGrid },
+  { name: "Books", path: "/books", icon: TbBook2 },
+  { name: "Members", path: "/members", icon: TbUsers },
+  { name: "Borrowings", path: "/borrowings", icon: TbArrowsExchange },
+  { name: "Fines", path: "/fines", icon: TbCurrencyRupee },
+  { name: "Reports", path: "/reports", icon: TbReportAnalytics },
 ];
 
-function Sidebar() {
-  return (
-    <aside className="w-72 bg-[#0F172A] text-white min-h-screen flex flex-col border-r border-gray-800">
-      {/* Logo */}
-      <div className="flex items-center gap-3 px-6 py-8 border-b border-gray-800">
-        <Library className="text-cyan-400" size={34} />
+const adminNav = [
+  { name: "Settings", path: "/settings", icon: TbSettings },
+  { name: "Profile", path: "/profile", icon: TbUser },
+];
 
-        <div>
-          <h1 className="text-2xl font-bold">Librarium</h1>
+function getStoredUser(authUser) {
+  if (authUser) return authUser;
+  try {
+    const raw = localStorage.getItem("user");
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
 
-          <p className="text-sm text-gray-400">Library Management</p>
-        </div>
-      </div>
+function Sidebar({ isOpen = false, onClose }) {
+  const navigate = useNavigate();
+  const auth = useAuth();
+  const user = getStoredUser(auth?.user);
+  const roleLabel = user?.role || "Admin";
+  const displayName = user?.full_name || user?.name || "Operator";
 
-      {/* Navigation */}
-      <nav className="flex-1 px-4 py-6 space-y-2">
-        {menu.map((item) => {
+  const handleSignOut = () => {
+    if (auth?.logout) {
+      auth.logout();
+    } else {
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+    }
+    onClose?.();
+    navigate("/");
+  };
+
+  const renderGroup = (label, items) => (
+    <div>
+      <p className="px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
+        {label}
+      </p>
+      <div className="space-y-0.5">
+        {items.map((item) => {
           const Icon = item.icon;
-
           return (
             <NavLink
               key={item.name}
               to={item.path}
+              onClick={() => onClose?.()}
               className={({ isActive }) =>
-                `flex items-center gap-4 px-5 py-3 rounded-xl transition-all ${
+                `flex items-center gap-3 px-3 py-2 rounded-[4px] text-[13px] font-medium border-l-2 transition-colors ${
                   isActive
-                    ? "bg-cyan-600 text-white"
-                    : "hover:bg-[#1E293B] text-gray-300"
+                    ? "bg-[var(--bg-elevated)] text-[var(--text-primary)] border-[#2563EB]"
+                    : "border-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
                 }`
               }
             >
-              <Icon size={22} />
-
-              <span className="font-medium">{item.name}</span>
+              <Icon size={18} strokeWidth={1.6} className="shrink-0" />
+              <span>{item.name}</span>
             </NavLink>
           );
         })}
-      </nav>
-
-      {/* Logout */}
-      <div className="p-4 border-t border-gray-800">
-        <button className="w-full flex items-center gap-3 px-5 py-3 rounded-xl hover:bg-red-600 transition">
-          <LogOut size={20} />
-          Logout
-        </button>
       </div>
-    </aside>
+    </div>
+  );
+
+  return (
+    <>
+      {isOpen && (
+        <div
+          onClick={() => onClose?.()}
+          className="fixed inset-0 z-30 bg-black/60 lg:hidden print:hidden"
+          aria-hidden="true"
+        />
+      )}
+
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 w-[248px] shrink-0 bg-[var(--bg-surface)] text-[var(--text-primary)] border-r border-[var(--border-hairline)] flex flex-col transition-transform duration-200 lg:static lg:translate-x-0 print:hidden ${
+          isOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
+        <div className="h-14 px-4 border-b border-[var(--border-hairline)] flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <LibrariumLogo
+              size={24}
+              className="text-[#1D4ED8] dark:text-[#2563EB] shrink-0"
+            />
+            <div className="min-w-0">
+              <span className="block font-serif font-semibold tracking-tight text-[15px] leading-tight text-[var(--text-primary)]">
+                LIBRARIUM
+              </span>
+              <span className="block text-[11px] leading-tight text-[var(--text-muted)]">
+                Operations Console
+              </span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onClose?.()}
+            aria-label="Close navigation"
+            className="lg:hidden p-1.5 rounded-[4px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] transition-colors cursor-pointer"
+          >
+            <TbX size={18} strokeWidth={1.6} />
+          </button>
+        </div>
+
+        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+          {renderGroup("Operations", operationsNav)}
+          {renderGroup("Administration", adminNav)}
+        </nav>
+
+        <div className="p-3 border-t border-[var(--border-hairline)] space-y-2 shrink-0">
+          <div className="px-3 py-2 rounded-[4px] bg-[var(--bg-elevated)] border border-[var(--border-hairline)] flex items-center justify-between gap-2">
+            <span className="text-[12px] font-medium text-[var(--text-primary)] truncate">
+              {displayName}
+            </span>
+            <span className="rounded-[2px] px-1.5 py-0.5 border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[11px] font-medium tracking-[0.03em] text-[var(--text-secondary)] shrink-0">
+              {roleLabel}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleSignOut}
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-[4px] text-[13px] font-medium text-[var(--text-secondary)] hover:text-[#B91C1C] dark:hover:text-[#F87171] hover:bg-[#FEF2F2] dark:hover:bg-[#450A0A]/30 border border-transparent hover:border-[#FECACA] dark:hover:border-[#7F1D1D] transition-colors cursor-pointer"
+          >
+            <TbLogout size={18} strokeWidth={1.6} />
+            <span>Sign Out</span>
+          </button>
+        </div>
+      </aside>
+    </>
   );
 }
 

@@ -1,36 +1,27 @@
+import { TbX } from "react-icons/tb";
+
 function BookModal({ open, title, children, onClose }) {
   if (!open) return null;
 
   return (
-    <div
-      className="
-      fixed
-      inset-0
-      bg-black/70
-      flex
-      items-center
-      justify-center
-      z-50
-      "
-    >
-      <div
-        className="
-        bg-[#111827]
-        rounded-2xl
-        w-full
-        max-w-2xl
-        p-8
-        "
-      >
-        <div className="flex justify-between items-center mb-6">
-          <h2 className="text-2xl font-bold text-white">{title}</h2>
+    <div className="fixed inset-0 bg-black/75 flex items-center justify-center z-50 p-4">
+      <div className="bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-[6px] w-full max-w-2xl shadow-xl overflow-hidden">
+        <div className="px-6 py-4 border-b border-[var(--border-hairline)] flex items-center justify-between gap-4">
+          <h2 className="text-[16px] font-semibold text-[var(--text-primary)]">
+            {title}
+          </h2>
 
-          <button onClick={onClose} className="text-white text-2xl">
-            ✕
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-[4px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] transition-colors"
+            aria-label="Close modal"
+          >
+            <TbX size={18} strokeWidth={1.6} />
           </button>
         </div>
 
-        {children}
+        <div className="p-6">{children}</div>
       </div>
     </div>
   );

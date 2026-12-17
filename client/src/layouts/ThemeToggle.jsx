@@ -1,18 +1,22 @@
-import { Moon, Sun } from "lucide-react";
-import { useTheme } from "../../context/ThemeContext";
+import { TbMoon, TbSun } from "react-icons/tb";
+import { useTheme } from "../context/ThemeContext";
 
-function ThemeToggle() {
+function ThemeToggle({ className = "" }) {
   const { theme, toggleTheme } = useTheme();
+  const isDark = theme === "dark";
 
   return (
     <button
+      type="button"
       onClick={toggleTheme}
-      className="bg-[#1F2937] hover:bg-[#374151] p-3 rounded-xl transition"
+      aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+      title={isDark ? "Switch to light mode" : "Switch to dark mode"}
+      className={`inline-flex h-9 w-9 items-center justify-center rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus:outline-none focus-visible:ring-1 focus-visible:ring-[#2563EB] cursor-pointer ${className}`}
     >
-      {theme === "dark" ? (
-        <Sun size={20} className="text-yellow-400" />
+      {isDark ? (
+        <TbSun size={16} strokeWidth={1.6} aria-hidden="true" />
       ) : (
-        <Moon size={20} className="text-cyan-400" />
+        <TbMoon size={16} strokeWidth={1.6} aria-hidden="true" />
       )}
     </button>
   );

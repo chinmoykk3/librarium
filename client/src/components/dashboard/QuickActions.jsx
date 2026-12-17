@@ -1,80 +1,82 @@
 import { useNavigate } from "react-router-dom";
-
-import { BookOpen, Users, PlusCircle, ArrowRight } from "lucide-react";
-
-import Card from "../common/Card";
+import {
+  TbArrowRight,
+  TbArrowsExchange,
+  TbBook2,
+  TbUsers,
+} from "react-icons/tb";
 
 function QuickActions() {
   const navigate = useNavigate();
 
   const actions = [
     {
-      title: "Add Book",
-      description: "Create a new book record",
-      icon: BookOpen,
-      color: "bg-cyan-500/20 text-cyan-400",
+      title: "Register New Book",
+      description: "Create a catalog holding record",
+      icon: TbBook2,
       path: "/add-book",
     },
     {
-      title: "Add Member",
-      description: "Register a new member",
-      icon: Users,
-      color: "bg-green-500/20 text-green-400",
+      title: "Enroll Member",
+      description: "Register a new library patron",
+      icon: TbUsers,
       path: "/add-member",
     },
     {
-      title: "Issue Book",
-      description: "Issue a book instantly",
-      icon: PlusCircle,
-      color: "bg-yellow-500/20 text-yellow-400",
+      title: "Issue Circulation",
+      description: "Record a volume loan transaction",
+      icon: TbArrowsExchange,
       path: "/issue-book",
     },
   ];
 
   return (
-    <Card>
-      {/* Header */}
-      <div className="mb-6">
-        <h2 className="text-2xl font-bold text-white">Quick Actions</h2>
-
-        <p className="text-gray-400 text-sm mt-1">
-          Frequently used library operations
+    <div className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[6px] p-5 flex flex-col">
+      <div className="pb-4 mb-4 border-b border-[var(--border-hairline)]">
+        <h2 className="text-[16px] leading-[24px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+          Quick Actions
+        </h2>
+        <p className="text-[12px] leading-[16px] text-[var(--text-secondary)] mt-0.5">
+          Direct operational workflows
         </p>
       </div>
 
-      <div className="space-y-4">
+      <div className="space-y-2.5">
         {actions.map((action) => {
           const Icon = action.icon;
 
           return (
             <button
               key={action.title}
+              type="button"
               onClick={() => navigate(action.path)}
-              className="w-full flex items-center justify-between bg-[#1F2937] hover:bg-[#273549] border border-gray-800 hover:border-cyan-500 rounded-2xl p-5 transition-all duration-300 group"
+              className="w-full flex items-center justify-between gap-3 px-3.5 py-3 rounded-[4px] bg-[var(--bg-elevated)] hover:bg-[var(--bg-subtle)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] transition-colors group text-left cursor-pointer"
             >
-              <div className="flex items-center gap-4">
-                <div
-                  className={`w-14 h-14 rounded-xl flex items-center justify-center ${action.color}`}
-                >
-                  <Icon size={26} />
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-8 h-8 rounded-[4px] bg-[var(--bg-surface)] border border-[var(--border-hairline)] flex items-center justify-center shrink-0 text-[var(--text-secondary)] group-hover:text-[#1D4ED8] dark:group-hover:text-[#60A5FA] transition-colors">
+                  <Icon size={16} strokeWidth={1.6} />
                 </div>
 
-                <div className="text-left">
-                  <h3 className="text-white font-semibold">{action.title}</h3>
-
-                  <p className="text-gray-400 text-sm">{action.description}</p>
+                <div className="min-w-0">
+                  <div className="text-[14px] leading-[20px] font-medium text-[var(--text-primary)] truncate">
+                    {action.title}
+                  </div>
+                  <div className="text-[12px] leading-[16px] text-[var(--text-secondary)] truncate">
+                    {action.description}
+                  </div>
                 </div>
               </div>
 
-              <ArrowRight
-                size={22}
-                className="text-gray-500 group-hover:text-cyan-400 transition"
+              <TbArrowRight
+                size={16}
+                strokeWidth={1.6}
+                className="text-[var(--text-muted)] group-hover:text-[var(--text-primary)] shrink-0 transition-colors"
               />
             </button>
           );
         })}
       </div>
-    </Card>
+    </div>
   );
 }
 

@@ -1,52 +1,90 @@
-import { CheckCircle, AlertTriangle, Info, XCircle } from "lucide-react";
+import {
+  TbCircleCheck,
+  TbAlertSquare,
+  TbInfoCircle,
+  TbCircleX,
+} from "react-icons/tb";
 
 function NotificationItem({ notification, onRead }) {
-  const icon = () => {
+  const renderIcon = () => {
     switch (notification.type) {
       case "success":
-        return <CheckCircle className="text-green-400" size={20} />;
-
+        return (
+          <TbCircleCheck
+            size={16}
+            strokeWidth={1.6}
+            className="text-[#15803D] dark:text-[#34D399]"
+          />
+        );
       case "warning":
-        return <AlertTriangle className="text-yellow-400" size={20} />;
-
+        return (
+          <TbAlertSquare
+            size={16}
+            strokeWidth={1.6}
+            className="text-[#B45309] dark:text-[#FBBF24]"
+          />
+        );
       case "danger":
-        return <XCircle className="text-red-400" size={20} />;
-
+        return (
+          <TbCircleX
+            size={16}
+            strokeWidth={1.6}
+            className="text-[#B91C1C] dark:text-[#F87171]"
+          />
+        );
       default:
-        return <Info className="text-cyan-400" size={20} />;
+        return (
+          <TbInfoCircle
+            size={16}
+            strokeWidth={1.6}
+            className="text-[#1D4ED8] dark:text-[#60A5FA]"
+          />
+        );
     }
   };
 
   const timeAgo = () => {
     const date = new Date(notification.created_at);
-    const diff = Math.floor((Date.now() - date) / 1000);
+    const diff = Math.floor((Date.now() - date.getTime()) / 1000);
 
-    if (diff < 60) return "Just now";
-    if (diff < 3600) return `${Math.floor(diff / 60)} min ago`;
-    if (diff < 86400) return `${Math.floor(diff / 3600)} hr ago`;
+    if (Number.isNaN(diff) || diff < 60) return "Just now";
+    if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+    if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
 
-    return `${Math.floor(diff / 86400)} day ago`;
+    return `${Math.floor(diff / 86400)}d ago`;
   };
 
   return (
     <button
+      type="button"
       onClick={() => onRead(notification.id)}
-      className={`w-full flex gap-4 px-5 py-4 hover:bg-[#1F2937] transition text-left ${
-        !notification.is_read ? "bg-[#172033]" : ""
+      className={`w-full flex items-start gap-3 px-4 py-3 hover:bg-[var(--bg-elevated)] transition-colors text-left cursor-pointer ${
+        !notification.is_read ? "bg-[var(--bg-subtle)]/40" : ""
       }`}
     >
-      <div>{icon()}</div>
+      <div className="w-7 h-7 rounded-[4px] bg-[var(--bg-elevated)] border border-[var(--border-hairline)] flex items-center justify-center shrink-0 mt-0.5">
+        {renderIcon()}
+      </div>
 
-      <div className="flex-1">
-        <h3 className="text-white font-semibold">{notification.title}</h3>
+      <div className="flex-1 min-w-0">
+        <h3 className="text-[13px] font-medium text-[var(--text-primary)] leading-snug">
+          {notification.title}
+        </h3>
 
-        <p className="text-gray-400 text-sm mt-1">{notification.message}</p>
+        <p className="text-[12px] text-[var(--text-secondary)] mt-0.5 leading-snug">
+          {notification.message}
+        </p>
 
-        <span className="text-xs text-gray-500 mt-2 block">{timeAgo()}</span>
+        <span className="text-[11px] font-mono tabular-nums text-[var(--text-muted)] mt-1 block">
+          {timeAgo()}
+        </span>
       </div>
 
       {!notification.is_read && (
-        <div className="w-2 h-2 rounded-full bg-cyan-400 mt-2" />
+        <span
+          aria-label="Unread"
+          className="w-1.5 h-1.5 rounded-[1px] bg-[#2563EB] mt-2 shrink-0"
+        />
       )}
     </button>
   );
