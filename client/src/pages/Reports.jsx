@@ -22,17 +22,25 @@ function Reports() {
   const [filters, setFilters] = useState(INITIAL_FILTERS);
 
   useEffect(() => {
-    loadReports();
-  }, []);
+    let cancelled = false;
 
-  const loadReports = async () => {
-    try {
-      const res = await getReports();
-      setReports(res.data);
-    } catch (err) {
-      console.error(err);
-    }
-  };
+    const loadReports = async () => {
+      try {
+        const res = await getReports();
+        if (!cancelled) {
+          setReports(res.data);
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    };
+
+    loadReports();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   if (!reports) {
     return (

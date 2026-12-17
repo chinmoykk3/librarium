@@ -20,17 +20,25 @@ function Dashboard() {
   const [dashboard, setDashboard] = useState(null);
 
   useEffect(() => {
-    loadDashboard();
-  }, []);
+    let cancelled = false;
 
-  const loadDashboard = async () => {
-    try {
-      const data = await getDashboard();
-      setDashboard(data);
-    } catch (err) {
-      console.error(err);
-    }
-  };
+    const loadDashboard = async () => {
+      try {
+        const data = await getDashboard();
+        if (!cancelled) {
+          setDashboard(data);
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    };
+
+    loadDashboard();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   if (!dashboard) {
     return (
