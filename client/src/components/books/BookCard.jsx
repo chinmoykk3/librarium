@@ -1,70 +1,123 @@
-import { Edit, Trash2, Eye, QrCode } from "lucide-react";
+import { useState } from "react";
+import { TbEye, TbPencil, TbTrash, TbQrcode, TbBook2 } from "react-icons/tb";
 
 function BookCard({ book, onView, onEdit, onDelete, onQR }) {
-  return (
-    <div className="bg-[#111827] rounded-2xl overflow-hidden shadow-lg hover:shadow-cyan-500/20 transition-all duration-300 border border-gray-800 hover:-translate-y-1">
-      <img
-        src={
-          book.image
-            ? `http://localhost:5000/uploads/${book.image}`
-            : "https://placehold.co/300x420?text=No+Cover"
-        }
-        alt={book.title}
-        className="w-full h-72 object-cover"
-      />
+  const [imgFailed, setImgFailed] = useState(false);
 
-      <div className="p-5">
-        <h2 className="text-xl font-bold text-white line-clamp-1">
+  const imageSrc = book.image
+    ? book.image.startsWith("http")
+      ? book.image
+      : `http://localhost:5000/uploads/${book.image}`
+    : null;
+
+  const isAvailable = Number(book.available) > 0;
+
+  return (
+    <div className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[6px] overflow-hidden flex flex-col">
+      {/* 3:4 Cover Frame */}
+      <div className="aspect-[3/4] w-full bg-[var(--bg-canvas)] border-b border-[var(--border-hairline)] overflow-hidden flex items-center justify-center">
+        {imageSrc && !imgFailed ? (
+          <img
+            src={imageSrc}
+            alt={book.title}
+            onError={() => setImgFailed(true)}
+            className="w-full h-full object-cover"
+          />
+        ) : (
+          <div className="flex flex-col items-center justify-center gap-2 text-[var(--text-muted)] p-4 text-center">
+            <TbBook2 size={32} strokeWidth={1.4} />
+            <span className="text-[11px] font-mono uppercase tracking-[0.06em]">
+              No Cover Image
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* Card Content */}
+      <div className="p-4 flex-1 flex flex-col">
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#CBD5E1] bg-[#F1F5F9] text-[#334155] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#CBD5E1] px-2 py-0.5 text-[11px] font-medium tracking-[0.03em] truncate max-w-[60%]">
+            <span className="h-1.5 w-1.5 rounded-[1px] bg-[#475569] dark:bg-[#94A3B8] shrink-0" />
+            <span className="truncate">{book.category || "General"}</span>
+          </span>
+
+          {isAvailable ? (
+            <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D] dark:border-[#065F46] dark:bg-[#064E3B]/40 dark:text-[#34D399] px-2 py-0.5 text-[11px] font-medium tracking-[0.03em] shrink-0">
+              <span className="h-1.5 w-1.5 rounded-[1px] bg-[#15803D] dark:bg-[#34D399]" />
+              In Stock
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C] dark:border-[#7F1D1D] dark:bg-[#450A0A]/40 dark:text-[#F87171] px-2 py-0.5 text-[11px] font-medium tracking-[0.03em] shrink-0">
+              <span className="h-1.5 w-1.5 rounded-[1px] bg-[#B91C1C] dark:bg-[#F87171]" />
+              Out
+            </span>
+          )}
+        </div>
+
+        <h2 className="text-[15px] font-semibold text-[var(--text-primary)] line-clamp-1 mt-3">
           {book.title}
         </h2>
+        <p className="text-[13px] text-[var(--text-secondary)] line-clamp-1 mt-0.5">
+          {book.author}
+        </p>
 
-        <p className="text-gray-400 mt-1">{book.author}</p>
-
-        <div className="mt-4 space-y-2 text-sm">
-          <p className="text-cyan-400">📚 {book.category}</p>
-
-          <p className="text-gray-400">ISBN: {book.isbn}</p>
-
-          <p className="text-green-400 font-semibold">
-            Available: {book.available}
-          </p>
+        <div className="mt-3 pt-3 border-t border-[var(--border-hairline)] space-y-1.5 text-[12px]">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[var(--text-muted)]">ISBN</span>
+            <span className="font-mono tabular-nums text-[var(--text-secondary)] truncate">
+              {book.isbn || "—"}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[var(--text-muted)]">Stock</span>
+            <span className="font-mono tabular-nums font-medium text-[var(--text-primary)]">
+              {book.available} / {book.quantity}
+            </span>
+          </div>
         </div>
+      </div>
 
-        {/* Action Buttons */}
+      {/* Uniform 4-Column Action Footer */}
+      <div className="grid grid-cols-4 border-t border-[var(--border-hairline)] divide-x divide-[var(--border-hairline)] bg-[var(--bg-elevated)]/50">
+        <button
+          type="button"
+          onClick={() => onView(book)}
+          className="h-9 flex items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] transition-colors"
+          title="View details"
+          aria-label={`View ${book.title}`}
+        >
+          <TbEye size={15} strokeWidth={1.6} />
+        </button>
 
-        <div className="grid grid-cols-4 gap-3 mt-6">
-          <button
-            onClick={() => onView(book)}
-            className="bg-cyan-600 hover:bg-cyan-700 p-2 rounded-xl transition"
-            title="View"
-          >
-            <Eye size={18} color="white" />
-          </button>
+        <button
+          type="button"
+          onClick={() => onEdit(book)}
+          className="h-9 flex items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] transition-colors"
+          title="Edit book"
+          aria-label={`Edit ${book.title}`}
+        >
+          <TbPencil size={15} strokeWidth={1.6} />
+        </button>
 
-          <button
-            onClick={() => onEdit(book)}
-            className="bg-yellow-500 hover:bg-yellow-600 p-2 rounded-xl transition"
-            title="Edit"
-          >
-            <Edit size={18} color="white" />
-          </button>
+        <button
+          type="button"
+          onClick={() => onQR(book)}
+          className="h-9 flex items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] transition-colors"
+          title="QR code"
+          aria-label={`QR code for ${book.title}`}
+        >
+          <TbQrcode size={15} strokeWidth={1.6} />
+        </button>
 
-          <button
-            onClick={() => onDelete(book)}
-            className="bg-red-600 hover:bg-red-700 p-2 rounded-xl transition"
-            title="Delete"
-          >
-            <Trash2 size={18} color="white" />
-          </button>
-
-          <button
-            onClick={() => onQR(book)}
-            className="bg-purple-600 hover:bg-purple-700 p-2 rounded-xl transition"
-            title="QR Code"
-          >
-            <QrCode size={18} color="white" />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => onDelete(book)}
+          className="h-9 flex items-center justify-center text-[var(--text-secondary)] hover:text-[#B91C1C] dark:hover:text-[#F87171] hover:bg-[#FEF2F2] dark:hover:bg-[#450A0A]/40 transition-colors"
+          title="Delete book"
+          aria-label={`Delete ${book.title}`}
+        >
+          <TbTrash size={15} strokeWidth={1.6} />
+        </button>
       </div>
     </div>
   );

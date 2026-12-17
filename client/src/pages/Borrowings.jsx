@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import Swal from "sweetalert2";
+import { TbPlus } from "react-icons/tb";
 
 import MainLayout from "../layouts/MainLayout";
 
@@ -17,9 +18,6 @@ function Borrowings() {
     loadBorrowings();
   }, []);
 
-  // ==========================
-  // Load Borrowings
-  // ==========================
   const loadBorrowings = async () => {
     try {
       const res = await getBorrowings();
@@ -29,18 +27,15 @@ function Borrowings() {
     }
   };
 
-  // ==========================
-  // Return Book
-  // ==========================
   const handleReturn = async (id) => {
     const result = await Swal.fire({
       title: "Return Book?",
       text: "Confirm this book has been returned.",
       icon: "question",
       showCancelButton: true,
-      confirmButtonText: "Return",
-      confirmButtonColor: "#0891b2",
-      cancelButtonColor: "#6b7280",
+      confirmButtonText: "Mark Returned",
+      confirmButtonColor: "#1D4ED8",
+      cancelButtonColor: "#475569",
     });
 
     if (!result.isConfirmed) return;
@@ -69,22 +64,28 @@ function Borrowings() {
 
   return (
     <MainLayout>
-      {/* Header */}
-      <div className="flex justify-between items-center mb-8">
-        <h1 className="text-4xl font-bold text-white">Borrowings</h1>
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+        <div>
+          <h1 className="text-[24px] leading-[32px] font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
+            Circulation Ledger
+          </h1>
+          <p className="text-[13px] text-[var(--text-secondary)] mt-1">
+            Active book loans, due schedules, and return check-ins
+          </p>
+        </div>
 
         <button
+          type="button"
           onClick={() => setOpen(true)}
-          className="bg-cyan-600 hover:bg-cyan-700 px-5 py-3 rounded-xl text-white"
+          className="h-9 px-4 rounded-[4px] bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] text-white text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors"
         >
-          + Issue Book
+          <TbPlus size={16} strokeWidth={1.6} />
+          <span>Issue Book</span>
         </button>
       </div>
 
-      {/* Borrow Table */}
       <BorrowTable borrowings={borrowings} onReturn={handleReturn} />
 
-      {/* Issue Book Modal */}
       <BorrowModal
         open={open}
         title="Issue Book"

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import Swal from "sweetalert2";
+import { TbSearch } from "react-icons/tb";
 
 import MainLayout from "../layouts/MainLayout";
 
@@ -31,7 +32,7 @@ function Fines() {
 
       await Swal.fire({
         icon: "success",
-        title: "Fine Paid Successfully",
+        title: "Payment Recorded",
         timer: 1500,
         showConfirmButton: false,
       });
@@ -42,7 +43,7 @@ function Fines() {
 
       Swal.fire({
         icon: "error",
-        title: "Unable to pay fine",
+        title: "Unable to record payment",
       });
     }
   };
@@ -51,23 +52,37 @@ function Fines() {
     const keyword = search.toLowerCase();
 
     return (
-      fine.title.toLowerCase().includes(keyword) ||
-      fine.full_name.toLowerCase().includes(keyword)
+      (fine.title || "").toLowerCase().includes(keyword) ||
+      (fine.full_name || "").toLowerCase().includes(keyword)
     );
   });
 
   return (
     <MainLayout>
-      <div className="flex justify-between items-center mb-8">
-        <h1 className="text-4xl font-bold text-white">Fine Management</h1>
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+        <div>
+          <h1 className="text-[24px] leading-[32px] font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
+            Fine Ledger
+          </h1>
+          <p className="text-[13px] text-[var(--text-secondary)] mt-1">
+            Overdue penalty assessments, collection status, and payment receipts
+          </p>
+        </div>
 
-        <input
-          type="text"
-          placeholder="🔍 Search..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="bg-[#1F2937] text-white px-4 py-3 rounded-xl w-72 border border-gray-700 outline-none"
-        />
+        <div className="relative w-full sm:w-72">
+          <TbSearch
+            size={16}
+            strokeWidth={1.6}
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none"
+          />
+          <input
+            type="text"
+            placeholder="Search by book or member..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="h-9 w-full pl-9 pr-3 rounded-[4px] bg-[var(--bg-surface)] border border-[var(--border-strong)] text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB]"
+          />
+        </div>
       </div>
 
       <FineStats fines={filteredFines} />
