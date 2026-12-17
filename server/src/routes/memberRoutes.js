@@ -1,7 +1,7 @@
 const express = require("express");
 
-const router = express.Router();
-
+const { authenticate } = require("../middleware/authenticate");
+const { authorize } = require("../middleware/authorize");
 const {
   getMembers,
   getMember,
@@ -10,14 +10,12 @@ const {
   deleteMember,
 } = require("../controllers/memberController");
 
-router.get("/", getMembers);
+const router = express.Router();
 
-router.get("/:id", getMember);
-
-router.post("/", addMember);
-
-router.put("/:id", updateMember);
-
-router.delete("/:id", deleteMember);
+router.get("/", authenticate, getMembers);
+router.get("/:id", authenticate, getMember);
+router.post("/", authenticate, authorize("Admin"), addMember);
+router.put("/:id", authenticate, authorize("Admin"), updateMember);
+router.delete("/:id", authenticate, authorize("Admin"), deleteMember);
 
 module.exports = router;

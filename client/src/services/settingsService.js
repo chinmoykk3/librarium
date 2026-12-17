@@ -1,4 +1,4 @@
-import api from "./api";
+import api from "../api/axios";
 
 export const getSettings = async () => {
   const res = await api.get("/settings");

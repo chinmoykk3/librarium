@@ -1,8 +1,9 @@
 const express = require("express");
-const router = express.Router();
-
+const { authenticate } = require("../middleware/authenticate");
 const { globalSearch } = require("../controllers/searchController");
 
-router.get("/", globalSearch);
+const router = express.Router();
+
+router.get("/", authenticate, globalSearch);
 
 module.exports = router;

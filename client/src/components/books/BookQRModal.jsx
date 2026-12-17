@@ -1,11 +1,12 @@
 import QRCode from "react-qr-code";
 import { TbX, TbDownload, TbCopy } from "react-icons/tb";
 import Swal from "sweetalert2";
+import { getPublicBookUrl } from "../../utils/env";
 
 function BookQRModal({ open, book, onClose }) {
   if (!open || !book) return null;
 
-  const qrValue = `${window.location.origin}/book/${book.id}`;
+  const qrValue = getPublicBookUrl(book.id);
 
   const copyLink = async () => {
     try {

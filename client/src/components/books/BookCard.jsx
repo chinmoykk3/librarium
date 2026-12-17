@@ -1,14 +1,11 @@
 import { useState } from "react";
 import { TbEye, TbPencil, TbTrash, TbQrcode, TbBook2 } from "react-icons/tb";
+import { getUploadUrl } from "../../utils/env";
 
 function BookCard({ book, onView, onEdit, onDelete, onQR }) {
   const [imgFailed, setImgFailed] = useState(false);
 
-  const imageSrc = book.image
-    ? book.image.startsWith("http")
-      ? book.image
-      : `http://localhost:5000/uploads/${book.image}`
-    : null;
+  const imageSrc = getUploadUrl(book.image);
 
   const isAvailable = Number(book.available) > 0;
 

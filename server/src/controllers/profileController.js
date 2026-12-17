@@ -1,7 +1,7 @@
 const db = require("../config/db");
 
 // Get logged-in user's profile
-exports.getProfile = async (req, res) => {
+exports.getProfile = async (req, res, next) => {
   try {
     const userId = req.user.id;
 
@@ -14,7 +14,7 @@ exports.getProfile = async (req, res) => {
         role
       FROM users
       WHERE id = ?`,
-      [userId],
+      [userId]
     );
 
     if (rows.length === 0) {
@@ -23,39 +23,30 @@ exports.getProfile = async (req, res) => {
       });
     }
 
-    res.json(rows[0]);
+    return res.json(rows[0]);
   } catch (err) {
-    console.log(err);
-
-    res.status(500).json({
-      message: "Server Error",
-    });
+    return next(err);
   }
 };
 
 // Update logged-in user's profile
-exports.updateProfile = async (req, res) => {
+exports.updateProfile = async (req, res, next) => {
   try {
     const userId = req.user.id;
-
     const { full_name, phone } = req.body;
 
     await db.query(
       `UPDATE users
        SET full_name = ?, phone = ?
        WHERE id = ?`,
-      [full_name, phone, userId],
+      [full_name, phone || null, userId]
     );
 
-    res.json({
+    return res.json({
       success: true,
       message: "Profile Updated Successfully",
     });
   } catch (err) {
-    console.log(err);
-
-    res.status(500).json({
-      message: "Server Error",
-    });
+    return next(err);
   }
 };

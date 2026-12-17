@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { TbBook2, TbAlertSquare } from "react-icons/tb";
 
-import api from "../services/api";
+import api from "../api/axios";
+import { getUploadUrl } from "../utils/env";
 import LibrariumLogo from "../components/layout/LibrariumLogo";
 import ThemeToggle from "../layouts/ThemeToggle";
 
@@ -92,7 +93,7 @@ function BookPublic() {
               <div className="aspect-[2/3] w-full max-w-[260px] mx-auto md:mx-0 rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] overflow-hidden flex items-center justify-center">
                 {book.image && !imgFailed ? (
                   <img
-                    src={`http://localhost:5000/uploads/${book.image}`}
+                    src={getUploadUrl(book.image)}
                     alt={book.title}
                     onError={() => setImgFailed(true)}
                     className="w-full h-full object-cover"

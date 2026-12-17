@@ -7,16 +7,14 @@ import {
   TbStack2,
   TbCircleCheck,
 } from "react-icons/tb";
+import { getUploadUrl } from "../../utils/env";
 
 function BookDetailsModal({ open, book, onClose }) {
   const [imgFailed, setImgFailed] = useState(false);
 
   if (!open || !book) return null;
 
-  const imageSrc =
-    book.image && !book.image.startsWith("http")
-      ? `http://localhost:5000/uploads/${book.image}`
-      : book.image || null;
+  const imageSrc = getUploadUrl(book.image);
 
   const available = Number(book.available || 0);
   const isAvailable = available > 0;
