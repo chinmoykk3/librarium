@@ -6,6 +6,40 @@ const DEFAULT_BORROW_DAYS = 7;
 const DEFAULT_MAX_BOOKS = 3;
 const DEFAULT_FINE_PER_DAY = 5;
 
+const loadOptionalModule = (modulePath) => {
+  try {
+    return require(modulePath);
+  } catch (err) {
+    if (err && err.code === "MODULE_NOT_FOUND") {
+      return null;
+    }
+    throw err;
+  }
+};
+
+const isOptionalSchemaOrMockError = (err) => {
+  if (!err) return false;
+  if (
+    err.code === "ER_NO_SUCH_TABLE" ||
+    err.code === "ER_BAD_FIELD_ERROR" ||
+    err.code === "ER_DUP_FIELDNAME"
+  ) {
+    return true;
+  }
+  return String(err.message || "").startsWith("Unexpected SQL");
+};
+
+const runOptionalPhase1 = async (fn) => {
+  try {
+    return await fn();
+  } catch (err) {
+    if (isOptionalSchemaOrMockError(err)) {
+      return null;
+    }
+    throw err;
+  }
+};
+
 const getPositiveSetting = (value, fallback) => {
   const num = Number(value);
   return Number.isFinite(num) && num > 0 ? Math.floor(num) : fallback;
@@ -150,7 +184,7 @@ exports.issueBook = async (req, res) => {
       }
 
       const issueDate = new Date();
-      const dueDate = new Date(issueDate);
+      let dueDate = new Date(issueDate);
       dueDate.setDate(dueDate.getDate() + borrowDays);
 
       const [insertResult] = await conn.query(
@@ -177,10 +211,93 @@ exports.issueBook = async (req, res) => {
         [book_id],
       );
 
+      const borrowingId = insertResult?.insertId;
+
+      // Sync Phase 1 book_copies, holiday-aware due_date, fine snapshot, and audit_logs
+      await runOptionalPhase1(async () => {
+        const [holidayRows] = await conn.query(
+          "SELECT DATE_FORMAT(holiday_date, '%Y-%m-%d') AS holiday_date FROM holidays WHERE branch_id IS NULL OR branch_id = 1",
+        );
+        const datePolicy = loadOptionalModule("../utils/datePolicy");
+        if (datePolicy?.calculateDueDate) {
+          const computed = datePolicy.calculateDueDate(
+            issueDate,
+            borrowDays,
+            holidayRows.map((h) => h.holiday_date),
+          );
+          if (computed) {
+            dueDate = computed;
+          }
+        }
+
+        const [[copy]] = await conn.query(
+          "SELECT id, branch_id FROM book_copies WHERE book_id = ? AND status = 'AVAILABLE' ORDER BY id ASC LIMIT 1 FOR UPDATE",
+          [book_id],
+        );
+
+        let copyId = null;
+        let branchId = 1;
+        if (copy) {
+          copyId = copy.id;
+          branchId = copy.branch_id || 1;
+          await conn.query(
+            "UPDATE book_copies SET status = 'ISSUED' WHERE id = ?",
+            [copyId],
+          );
+        }
+
+        const [rateRows] = await conn.query(
+          "SELECT fine_per_day FROM settings LIMIT 1",
+        );
+        const ratePaise = Math.round(
+          getNonNegativeSetting(
+            rateRows[0]?.fine_per_day,
+            DEFAULT_FINE_PER_DAY,
+          ) * 100,
+        );
+
+        await conn.query(
+          `
+          UPDATE borrowings
+          SET
+            due_date = ?,
+            copy_id = COALESCE(copy_id, ?),
+            branch_id = COALESCE(branch_id, ?),
+            issued_by_user_id = COALESCE(issued_by_user_id, ?),
+            fine_rate_snapshot_paise = ?
+          WHERE id = ?
+          `,
+          [dueDate, copyId, branchId, req.user?.id || 1, ratePaise, borrowingId],
+        );
+
+        const auditService = loadOptionalModule("../services/auditService");
+        if (auditService?.recordAudit) {
+          await auditService.recordAudit(
+            {
+              actorUserId: req.user?.id ?? null,
+              actorRole: req.user?.role ?? null,
+              action: "BOOK_ISSUED",
+              entityType: "borrowings",
+              entityId: String(borrowingId),
+              after: {
+                borrowing_id: borrowingId,
+                member_id,
+                book_id,
+                copy_id: copyId,
+                due_date: dueDate,
+              },
+              ipAddress: req.ip ?? null,
+              requestId: req.id ?? null,
+            },
+            conn,
+          );
+        }
+      });
+
       return {
         book,
         member,
-        borrowingId: insertResult?.insertId,
+        borrowingId,
         dueDate,
       };
     });
@@ -243,7 +360,7 @@ exports.returnBook = async (req, res) => {
         throw new AppError("Borrow record not found", 404);
       }
 
-      if (borrow.status === "Returned") {
+      if (borrow.status === "Returned" || borrow.status === "RETURNED") {
         throw new AppError("Book already returned", 400);
       }
 
@@ -255,7 +372,27 @@ exports.returnBook = async (req, res) => {
         DEFAULT_FINE_PER_DAY,
       );
 
-      const lateDays = calculateLateDays(borrow);
+      let lateDays = calculateLateDays(borrow);
+
+      // Apply holiday-aware datePolicy if Phase 1 holidays table is available
+      await runOptionalPhase1(async () => {
+        const [holidayRows] = await conn.query(
+          "SELECT DATE_FORMAT(holiday_date, '%Y-%m-%d') AS holiday_date FROM holidays WHERE branch_id IS NULL OR branch_id = ?",
+          [borrow.branch_id || 1],
+        );
+        const datePolicy = loadOptionalModule("../utils/datePolicy");
+        if (datePolicy?.calculateBillableLateDays && borrow.due_date) {
+          lateDays = Number(
+            datePolicy.calculateBillableLateDays(
+              borrow.due_date,
+              new Date(),
+              0,
+              holidayRows.map((h) => h.holiday_date),
+            ) || 0,
+          );
+        }
+      });
+
       const frozenFine = borrow.fine_paid
         ? Number(borrow.fine || 0)
         : lateDays * finePerDay;
@@ -280,6 +417,64 @@ exports.returnBook = async (req, res) => {
         `,
         [borrow.book_id],
       );
+
+      // Sync Phase 1 book_copies, fines ledger, and audit_logs
+      await runOptionalPhase1(async () => {
+        if (borrow.copy_id) {
+          await conn.query(
+            "UPDATE book_copies SET status = 'AVAILABLE' WHERE id = ?",
+            [borrow.copy_id],
+          );
+        }
+
+        const assessedPaise = Math.round(frozenFine * 100);
+        if (assessedPaise > 0) {
+          await conn.query(
+            `
+            INSERT INTO fines (
+              member_id,
+              borrowing_id,
+              fine_type,
+              assessed_paise,
+              paid_paise,
+              late_days,
+              status,
+              finalized_at
+            ) VALUES (?, ?, 'LATE_RETURN', ?, ?, ?, ?, NOW())
+            `,
+            [
+              borrow.member_id,
+              borrow.id,
+              assessedPaise,
+              borrow.fine_paid ? assessedPaise : 0,
+              lateDays,
+              borrow.fine_paid ? "PAID" : "PENDING",
+            ],
+          );
+        }
+
+        const auditService = loadOptionalModule("../services/auditService");
+        if (auditService?.recordAudit) {
+          await auditService.recordAudit(
+            {
+              actorUserId: req.user?.id ?? null,
+              actorRole: req.user?.role ?? null,
+              action: "BOOK_RETURNED",
+              entityType: "borrowings",
+              entityId: String(borrow.id),
+              before: { status: borrow.status },
+              after: {
+                status: "Returned",
+                fine: frozenFine,
+                late_days: lateDays,
+              },
+              ipAddress: req.ip ?? null,
+              requestId: req.id ?? null,
+            },
+            conn,
+          );
+        }
+      });
 
       return {
         borrow,

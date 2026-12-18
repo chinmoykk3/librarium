@@ -1,18 +1,195 @@
+const ROLE_ALIASES = {
+  ADMIN: "SUPER_ADMIN",
+  SUPER_ADMIN: "SUPER_ADMIN",
+  LIBRARIAN: "LIBRARIAN",
+  ASSISTANT: "ASSISTANT",
+  FACULTY: "FACULTY",
+  STUDENT: "STUDENT",
+  PUBLIC: "PUBLIC",
+};
+
+const ROLE_PERMISSIONS = {
+  SUPER_ADMIN: ["*"],
+  ADMIN: ["*"],
+  LIBRARIAN: [
+    "catalog:read",
+    "catalog:create",
+    "catalog:update",
+    "catalog:delete",
+    "catalog:import",
+    "inventory:read",
+    "inventory:create",
+    "inventory:update",
+    "inventory:delete",
+    "inventory:audit",
+    "members:read",
+    "members:create",
+    "members:update",
+    "members:delete",
+    "members:block",
+    "members:clearance",
+    "members:import",
+    "circulation:read",
+    "circulation:issue",
+    "circulation:return",
+    "circulation:renew",
+    "circulation:manage",
+    "reservations:read",
+    "reservations:create",
+    "reservations:cancel",
+    "fines:read",
+    "fines:collect",
+    "fines:waive",
+    "reports:read",
+    "reports:export",
+    "settings:read",
+    "settings:write",
+    "audit:read",
+    "notifications:read",
+    "notifications:write",
+  ],
+  ASSISTANT: [
+    "catalog:read",
+    "catalog:create",
+    "catalog:update",
+    "inventory:read",
+    "inventory:create",
+    "inventory:update",
+    "inventory:audit",
+    "members:read",
+    "members:create",
+    "circulation:read",
+    "circulation:issue",
+    "circulation:return",
+    "circulation:renew",
+    "reservations:read",
+    "fines:read",
+    "fines:collect",
+    "reports:read",
+    "settings:read",
+    "notifications:read",
+  ],
+  FACULTY: [
+    "catalog:read",
+    "inventory:read",
+    "circulation:read",
+    "circulation:renew",
+    "reservations:read",
+    "reservations:create",
+    "reservations:cancel",
+    "fines:read",
+    "reports:read",
+    "notifications:read",
+  ],
+  STUDENT: [
+    "catalog:read",
+    "inventory:read",
+    "circulation:read",
+    "circulation:renew",
+    "reservations:read",
+    "reservations:create",
+    "reservations:cancel",
+    "fines:read",
+    "reports:read",
+    "notifications:read",
+  ],
+  PUBLIC: ["catalog:read"],
+};
+
+function normalizeRole(role) {
+  if (!role || typeof role !== "string") return "";
+  const upper = role.trim().toUpperCase();
+  return ROLE_ALIASES[upper] || upper;
+}
+
+function getPermissionsForRole(role) {
+  if (!role || typeof role !== "string") return [];
+  const upper = role.trim().toUpperCase();
+  const canonical = normalizeRole(role);
+  const list = ROLE_PERMISSIONS[upper] || ROLE_PERMISSIONS[canonical] || [];
+  return [...list];
+}
+
+function permissionMatches(grantedPermissions, requiredPermission) {
+  if (grantedPermissions.includes("*")) {
+    return true;
+  }
+  if (grantedPermissions.includes(requiredPermission)) {
+    return true;
+  }
+  const [resource] = requiredPermission.split(":");
+  if (resource && grantedPermissions.includes(`${resource}:*`)) {
+    return true;
+  }
+  return false;
+}
+
+function roleMatches(userRole, requiredRole) {
+  if (!userRole || !requiredRole) return false;
+  if (userRole === requiredRole) return true;
+  const normalizedUser = normalizeRole(userRole);
+  const normalizedReq = normalizeRole(requiredRole);
+  return normalizedUser !== "" && normalizedUser === normalizedReq;
+}
+
+function hasAuthorization(user, requirements) {
+  if (!user) return false;
+  if (!requirements || requirements.length === 0) return true;
+
+  const userRole = typeof user.role === "string" ? user.role : "";
+  const extraRoles = Array.isArray(user.roles) ? user.roles : [];
+  const allUserRoles = [userRole, ...extraRoles].filter(Boolean);
+
+  const granted = new Set();
+  for (const r of allUserRoles) {
+    for (const perm of getPermissionsForRole(r)) {
+      granted.add(perm);
+    }
+  }
+  if (Array.isArray(user.permissions)) {
+    for (const perm of user.permissions) {
+      if (typeof perm === "string" && perm.trim()) {
+        granted.add(perm.trim());
+      }
+    }
+  }
+  const grantedPermissions = Array.from(granted);
+
+  return requirements.some((reqItem) => {
+    if (typeof reqItem !== "string" || !reqItem.trim()) return false;
+    const item = reqItem.trim();
+    if (item.includes(":")) {
+      return permissionMatches(grantedPermissions, item);
+    }
+    return allUserRoles.some((r) => roleMatches(r, item));
+  });
+}
+
 /**
- * Role-based authorization middleware. Requires authenticate to have set req.user.
- * @param {...(string|string[])} allowedRoles
+ * Role- and permission-based authorization middleware. Requires authenticate to have set req.user.
+ * Accepts role names (e.g. "Admin", "SUPER_ADMIN", "LIBRARIAN") and/or
+ * granular permissions (e.g. "catalog:create", "fines:waive").
+ *
+ * @param {...(string|string[])} allowedRolesOrPermissions
  */
-const authorize = (...allowedRoles) => {
-  const roles = allowedRoles.flat();
+const authorize = (...allowedRolesOrPermissions) => {
+  const requirements = allowedRolesOrPermissions.flat().filter(Boolean);
 
   return (req, res, next) => {
-    if (!req.user || !roles.includes(req.user.role)) {
+    if (!hasAuthorization(req.user, requirements)) {
       const message =
-        roles.length === 1 && roles[0] === "Admin"
+        requirements.length === 1 && requirements[0] === "Admin"
           ? "Admin access required"
           : "Insufficient permissions";
 
-      return res.status(403).json({ message });
+      return res.status(403).json({
+        success: false,
+        message,
+        error: {
+          code: "FORBIDDEN",
+          message,
+        },
+      });
     }
 
     return next();
@@ -21,4 +198,8 @@ const authorize = (...allowedRoles) => {
 
 module.exports = {
   authorize,
+  ROLE_PERMISSIONS,
+  normalizeRole,
+  getPermissionsForRole,
+  hasAuthorization,
 };

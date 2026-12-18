@@ -14,6 +14,9 @@ import Reports from "../pages/Reports";
 import Fines from "../pages/Fines";
 import Settings from "../pages/Settings";
 import Profile from "../pages/Profile";
+import Opac from "../pages/Opac";
+import Acquisitions from "../pages/Acquisitions";
+import Audits from "../pages/Audits";
 
 import PrivateRoute from "./PrivateRoute";
 import AdminRoute from "./AdminRoute";
@@ -24,6 +27,10 @@ function AppRoutes() {
     <Routes>
       {/* Login */}
       <Route path="/" element={<Login />} />
+
+      {/* Public OPAC & Catalog Holding */}
+      <Route path="/opac" element={<Opac />} />
+      <Route path="/book/:id" element={<BookPublic />} />
 
       {/* Dashboard */}
       <Route
@@ -84,7 +91,7 @@ function AppRoutes() {
           </AdminRoute>
         }
       />
-      <Route path="/book/:id" element={<BookPublic />} />
+
       {/* Edit Member */}
       <Route
         path="/members/edit/:id"
@@ -152,6 +159,26 @@ function AppRoutes() {
           <PrivateRoute>
             <Profile />
           </PrivateRoute>
+        }
+      />
+
+      {/* Acquisitions / Book Suggestions */}
+      <Route
+        path="/acquisitions"
+        element={
+          <PrivateRoute>
+            <Acquisitions />
+          </PrivateRoute>
+        }
+      />
+
+      {/* Inventory Stocktake Audits */}
+      <Route
+        path="/audits"
+        element={
+          <AdminRoute>
+            <Audits />
+          </AdminRoute>
         }
       />
     </Routes>

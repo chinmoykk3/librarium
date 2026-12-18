@@ -16,6 +16,7 @@ const {
   errorHandler,
 } = require("./middleware/errorHandler");
 
+// Legacy /api/* routes
 const authRoutes = require("./routes/authRoutes");
 const bookRoutes = require("./routes/bookRoutes");
 const memberRoutes = require("./routes/memberRoutes");
@@ -28,6 +29,39 @@ const profileRoutes = require("./routes/profileRoutes");
 const settingsRoutes = require("./routes/settingsRoutes");
 const searchRoutes = require("./routes/searchRoutes");
 const activityRoutes = require("./routes/activityRoutes");
+
+// Phase 1 /api/v1/* routes
+const authV1Routes = require("./modules/auth/auth.routes");
+const adminUsersV1Routes = require("./modules/auth/adminUsers.routes");
+const systemV1Routes = require("./modules/system/system.routes");
+const docsRoutes = require("./routes/docsRoutes");
+
+/**
+ * Safely resolves and mounts an optional Phase 1 module router.
+ * Skips ONLY when that exact unmerged module file is not yet present on disk;
+ * rethrows all syntax, runtime, or nested-dependency errors.
+ */
+function mountOptionalRouter(app, mountPath, relativeModulePath) {
+  let resolvedPath;
+  try {
+    resolvedPath = require.resolve(relativeModulePath);
+  } catch (err) {
+    if (err && err.code === "MODULE_NOT_FOUND") {
+      const normalized = relativeModulePath
+        .replace(/^\.\//, "")
+        .replace(/\//g, path.sep);
+      const msg = String(err.message || "");
+      if (msg.includes(relativeModulePath) || msg.includes(normalized)) {
+        return false;
+      }
+    }
+    throw err;
+  }
+
+  const router = require(resolvedPath);
+  app.use(mountPath, router);
+  return true;
+}
 
 /**
  * Attaches X-Request-Id header and req.id for request correlation.
@@ -131,6 +165,7 @@ function createApp(options = {}) {
   app.use("/uploads", express.static(uploadsDir));
 
   const dbClient = options.dbClient || db;
+  app.locals.dbClient = dbClient;
 
   app.get("/", (req, res) => {
     res.send("Librarium API Running");
@@ -153,6 +188,7 @@ function createApp(options = {}) {
     }
   });
 
+  // Existing /api/* routes (backward-compatible)
   app.use("/api/auth", authLimiter, authRoutes);
   app.use("/api/books", bookRoutes);
   app.use("/api/members", memberRoutes);
@@ -166,6 +202,19 @@ function createApp(options = {}) {
   app.use("/api/search", searchRoutes);
   app.use("/api/activity", activityRoutes);
 
+  // Phase 1 /api/v1/* modular routes
+  app.use("/api/v1/auth", authLimiter, authV1Routes);
+  app.use("/api/v1/admin/users", adminUsersV1Routes);
+  app.use("/api/v1", systemV1Routes);
+  app.use("/api/v1", docsRoutes);
+
+  mountOptionalRouter(app, "/api/v1", "./modules/catalog/catalog.routes");
+  mountOptionalRouter(app, "/api/v1", "./modules/members/members.routes");
+  mountOptionalRouter(app, "/api/v1", "./modules/circulation/circulation.routes");
+  mountOptionalRouter(app, "/api/v1", "./modules/fines/fines.routes");
+  mountOptionalRouter(app, "/api/v1/reports", "./modules/reports/reports.routes");
+  mountOptionalRouter(app, "/api/v1", "./modules/engagement/engagement.routes");
+
   app.use(notFoundHandler);
   app.use(errorHandler);
 
@@ -173,5 +222,6 @@ function createApp(options = {}) {
 }
 
 createApp.createApp = createApp;
+createApp.mountOptionalRouter = mountOptionalRouter;
 
 module.exports = createApp;

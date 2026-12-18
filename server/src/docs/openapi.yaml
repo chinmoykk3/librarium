@@ -1,0 +1,1155 @@
+openapi: "3.1.0"
+info:
+  title: "Librarium API"
+  version: "1.0.0"
+  description: "Enterprise Institutional Library Operations & Circulation Platform REST API v1"
+servers:
+  - url: "/api/v1"
+    description: "Librarium REST API v1"
+tags:
+  - name: "Auth"
+    description: "JWT access tokens, rotating refresh cookies, and active device sessions"
+  - name: "OPAC"
+    description: "Public unauthenticated Online Public Access Catalog and citation export"
+  - name: "Catalog"
+    description: "Bibliographic works and physical barcoded copies"
+  - name: "Members"
+    description: "Patron lifecycle, membership tiers, library ID cards, and clearance certificates"
+  - name: "Circulation"
+    description: "Atomic issue, return, renewal, lost marking, and waitlist reservations"
+  - name: "Fines"
+    description: "Integer-paise financial ledger, payments, waivers, and PDF receipts"
+  - name: "Reports"
+    description: "Analytics KPIs and server-side ExcelJS / PDFKit exports"
+  - name: "Engagement"
+    description: "Book suggestions, upvotes, patron reviews, and physical stocktake audits"
+  - name: "System"
+    description: "Branches, holidays, announcements, immutable audit logs, user-scoped notifications, and health probes"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: "http"
+      scheme: "bearer"
+      bearerFormat: "JWT"
+    refreshCookie:
+      type: "apiKey"
+      in: "cookie"
+      name: "librarium_rt"
+  schemas:
+    EnvelopeMeta:
+      type: "object"
+      properties:
+        requestId:
+          type: "string"
+        timestamp:
+          type: "string"
+          format: "date-time"
+    ErrorResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        error:
+          type: "object"
+          properties:
+            code:
+              type: "string"
+            message:
+              type: "string"
+            details:
+              type: "array"
+        meta:
+          $ref: "#/components/schemas/EnvelopeMeta"
+security:
+  - bearerAuth: []
+paths:
+  /auth/login:
+    post:
+      tags: ["Auth"]
+      summary: "Authenticate with email and password"
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              required: ["email", "password"]
+              properties:
+                email:
+                  type: "string"
+                  format: "email"
+                password:
+                  type: "string"
+      responses:
+        "200":
+          description: "Returns short-lived access JWT and sets HttpOnly librarium_rt refresh cookie"
+        "401":
+          description: "Invalid credentials"
+  /auth/register:
+    post:
+      tags: ["Auth"]
+      summary: "Self-register a Student account"
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              required: ["full_name", "email", "password"]
+              properties:
+                full_name:
+                  type: "string"
+                email:
+                  type: "string"
+                  format: "email"
+                password:
+                  type: "string"
+                phone:
+                  type: "string"
+      responses:
+        "201":
+          description: "Student account registered"
+        "409":
+          description: "Email already exists"
+  /auth/refresh:
+    post:
+      tags: ["Auth"]
+      summary: "Rotate refresh token cookie and issue new access JWT with replay detection"
+      security: []
+      responses:
+        "200":
+          description: "New access JWT and rotated librarium_rt cookie"
+        "401":
+          description: "Missing, expired, or reused refresh token (revokes token family)"
+  /auth/logout:
+    post:
+      tags: ["Auth"]
+      summary: "Revoke current session refresh token family"
+      responses:
+        "200":
+          description: "Logged out"
+  /auth/logout-all:
+    post:
+      tags: ["Auth"]
+      summary: "Revoke all active refresh token families for current user"
+      responses:
+        "200":
+          description: "All sessions revoked"
+  /auth/sessions:
+    get:
+      tags: ["Auth"]
+      summary: "List active sessions for authenticated user"
+      responses:
+        "200":
+          description: "Active sessions list"
+  /auth/sessions/{id}:
+    delete:
+      tags: ["Auth"]
+      summary: "Revoke a specific active session"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "Session revoked"
+        "404":
+          description: "Session not found"
+  /opac/books:
+    get:
+      tags: ["OPAC"]
+      summary: "Public catalog search with branch availability"
+      security: []
+      parameters:
+        - name: "q"
+          in: "query"
+          schema:
+            type: "string"
+        - name: "category"
+          in: "query"
+          schema:
+            type: "string"
+        - name: "availableOnly"
+          in: "query"
+          schema:
+            type: "boolean"
+        - name: "page"
+          in: "query"
+          schema:
+            type: "integer"
+        - name: "limit"
+          in: "query"
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "Paginated public catalog results"
+  /opac/books/{id}:
+    get:
+      tags: ["OPAC"]
+      summary: "Get public bibliographic work and copy availability summary"
+      security: []
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "Book detail with copy summary"
+  /opac/books/{id}/citation:
+    get:
+      tags: ["OPAC"]
+      summary: "Export citation in BibTeX, RIS, APA, MLA, or Chicago format"
+      security: []
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+        - name: "format"
+          in: "query"
+          schema:
+            type: "string"
+            enum: ["bibtex", "ris", "apa", "mla", "chicago"]
+      responses:
+        "200":
+          description: "Formatted citation string"
+  /books:
+    get:
+      tags: ["Catalog"]
+      summary: "List paginated catalog works (requires catalog:read)"
+      parameters:
+        - name: "q"
+          in: "query"
+          schema:
+            type: "string"
+        - name: "page"
+          in: "query"
+          schema:
+            type: "integer"
+        - name: "limit"
+          in: "query"
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "Paginated book works"
+    post:
+      tags: ["Catalog"]
+      summary: "Create bibliographic work and initial physical copies (requires catalog:create)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              required: ["title", "author"]
+              properties:
+                title:
+                  type: "string"
+                author:
+                  type: "string"
+                isbn:
+                  type: "string"
+                category:
+                  type: "string"
+                quantity:
+                  type: "integer"
+      responses:
+        "201":
+          description: "Book and physical copies created"
+  /books/{id}:
+    patch:
+      tags: ["Catalog"]
+      summary: "Update bibliographic work (requires catalog:update)"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "Book updated"
+    delete:
+      tags: ["Catalog"]
+      summary: "Soft-delete bibliographic work if no active issued copies (requires catalog:delete)"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "Book soft-deleted"
+  /books/{id}/copies:
+    get:
+      tags: ["Catalog"]
+      summary: "List physical copies of a book (requires inventory:read)"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "Physical copies list"
+    post:
+      tags: ["Catalog"]
+      summary: "Add a physical barcoded copy (requires inventory:create)"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        "201":
+          description: "Physical copy created"
+  /copies/{copyId}:
+    patch:
+      tags: ["Catalog"]
+      summary: "Update physical copy shelf location, condition, or status (requires inventory:update)"
+      parameters:
+        - name: "copyId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "Copy updated"
+  /copies/barcode/{barcode}:
+    get:
+      tags: ["Catalog"]
+      summary: "Instant barcode scanner lookup (requires circulation:read)"
+      parameters:
+        - name: "barcode"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "Copy and bibliographic details"
+  /membership-tiers:
+    get:
+      tags: ["Members"]
+      summary: "List membership tiers (requires members:read)"
+      responses:
+        "200":
+          description: "Membership tiers list"
+    post:
+      tags: ["Members"]
+      summary: "Create membership tier (requires settings:write)"
+      responses:
+        "201":
+          description: "Membership tier created"
+  /membership-tiers/{id}:
+    patch:
+      tags: ["Members"]
+      summary: "Update membership tier policy (requires settings:write)"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "Membership tier updated"
+  /members:
+    get:
+      tags: ["Members"]
+      summary: "List paginated members (requires members:read)"
+      responses:
+        "200":
+          description: "Paginated members"
+    post:
+      tags: ["Members"]
+      summary: "Register new patron with member_code and tier (requires members:create)"
+      responses:
+        "201":
+          description: "Member created"
+  /members/{id}:
+    get:
+      tags: ["Members"]
+      summary: "Get member profile (requires members:read)"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "Member details"
+    patch:
+      tags: ["Members"]
+      summary: "Update member profile (requires members:update)"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "Member updated"
+    delete:
+      tags: ["Members"]
+      summary: "Delete member if zero active loans or unpaid fines (requires members:delete)"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "Member deleted"
+  /members/{id}/blocks:
+    post:
+      tags: ["Members"]
+      summary: "Suspend member borrowing privileges (requires members:block)"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "Member suspended"
+    delete:
+      tags: ["Members"]
+      summary: "Reinstate member borrowing privileges (requires members:block)"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "Member reinstated"
+  /members/{id}/card/pdf:
+    get:
+      tags: ["Members"]
+      summary: "Download Library ID Card PDF (requires members:read)"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "PDF binary stream"
+  /members/{id}/clearance/pdf:
+    get:
+      tags: ["Members"]
+      summary: "Download No Dues / Clearance Certificate PDF (requires members:clearance)"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "PDF binary stream"
+        "409":
+          description: "Member has outstanding loans or unpaid fines"
+  /borrowings:
+    get:
+      tags: ["Circulation"]
+      summary: "List paginated borrowings (requires circulation:read)"
+      responses:
+        "200":
+          description: "Paginated borrowings ledger"
+  /borrowings/issue:
+    post:
+      tags: ["Circulation"]
+      summary: "Atomic transactional book checkout by copy_barcode or book_id (requires circulation:issue)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              properties:
+                copy_barcode:
+                  type: "string"
+                book_id:
+                  type: "integer"
+                member_code:
+                  type: "string"
+                member_id:
+                  type: "integer"
+      responses:
+        "201":
+          description: "Borrowing issued"
+  /borrowings/{id}/return:
+    post:
+      tags: ["Circulation"]
+      summary: "Atomic return, condition grading, fine freeze, and hold promotion (requires circulation:return)"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "Book returned"
+  /borrowings/{id}/renew:
+    post:
+      tags: ["Circulation"]
+      summary: "Policy-checked loan renewal (requires circulation:renew)"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "Loan renewed"
+  /borrowings/{id}/mark-lost:
+    post:
+      tags: ["Circulation"]
+      summary: "Mark borrowing and copy as LOST and assess replacement fine (requires circulation:manage)"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "Marked lost and fine assessed"
+  /reservations:
+    get:
+      tags: ["Circulation"]
+      summary: "List waitlist reservations (requires reservations:read)"
+      responses:
+        "200":
+          description: "Reservations queue"
+    post:
+      tags: ["Circulation"]
+      summary: "Place waitlist reservation hold (requires reservations:create)"
+      responses:
+        "201":
+          description: "Reservation queued"
+  /reservations/{id}:
+    delete:
+      tags: ["Circulation"]
+      summary: "Cancel waitlist reservation (requires reservations:cancel)"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "Reservation cancelled"
+  /fines:
+    get:
+      tags: ["Fines"]
+      summary: "Read-only fine ledger and live overdue estimates (requires fines:read)"
+      responses:
+        "200":
+          description: "Fines list"
+  /fines/{id}/waive:
+    post:
+      tags: ["Fines"]
+      summary: "Reason-coded fine waiver with role cap enforcement (requires fines:waive)"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "Fine waived"
+  /payments:
+    post:
+      tags: ["Fines"]
+      summary: "Record payment across fine_ids[] and generate receipt number (requires fines:collect)"
+      responses:
+        "201":
+          description: "Payment recorded"
+  /payments/{id}/receipt/pdf:
+    get:
+      tags: ["Fines"]
+      summary: "Download official PDF payment receipt (requires fines:read)"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "PDF binary stream"
+  /reports/analytics/summary:
+    get:
+      tags: ["Reports"]
+      summary: "Summary KPIs (requires reports:read)"
+      responses:
+        "200":
+          description: "KPI summary"
+  /reports/analytics/turnover:
+    get:
+      tags: ["Reports"]
+      summary: "Collection turnover analytics (requires reports:read)"
+      responses:
+        "200":
+          description: "Turnover metrics"
+  /reports/analytics/dead-stock:
+    get:
+      tags: ["Reports"]
+      summary: "Zero-circulation dead-stock report (requires reports:read)"
+      responses:
+        "200":
+          description: "Dead-stock list"
+  /reports/exports/excel:
+    get:
+      tags: ["Reports"]
+      summary: "Server-side ExcelJS workbook export (requires reports:export)"
+      parameters:
+        - name: "type"
+          in: "query"
+          schema:
+            type: "string"
+            enum: ["books", "members", "borrowings", "fines"]
+      responses:
+        "200":
+          description: "XLSX file stream"
+  /reports/exports/pdf:
+    get:
+      tags: ["Reports"]
+      summary: "Server-side PDFKit tabular report export (requires reports:export)"
+      parameters:
+        - name: "type"
+          in: "query"
+          schema:
+            type: "string"
+            enum: ["books", "members", "borrowings", "fines"]
+      responses:
+        "200":
+          description: "PDF file stream"
+  /branches:
+    get:
+      tags: ["System"]
+      summary: "List library branches (requires settings:read)"
+      responses:
+        "200":
+          description: "Branches list"
+    post:
+      tags: ["System"]
+      summary: "Create library branch (requires settings:write)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              required: ["code", "name"]
+              properties:
+                code:
+                  type: "string"
+                name:
+                  type: "string"
+                email:
+                  type: "string"
+                phone:
+                  type: "string"
+                address:
+                  type: "string"
+                timezone:
+                  type: "string"
+                is_active:
+                  type: "boolean"
+      responses:
+        "201":
+          description: "Branch created"
+  /branches/{id}:
+    patch:
+      tags: ["System"]
+      summary: "Update library branch (requires settings:write)"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "Branch updated"
+  /holidays:
+    get:
+      tags: ["System"]
+      summary: "List library holidays (requires settings:read)"
+      parameters:
+        - name: "branch_id"
+          in: "query"
+          schema:
+            type: "integer"
+        - name: "year"
+          in: "query"
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "Holidays list"
+    post:
+      tags: ["System"]
+      summary: "Add a library holiday (requires settings:write)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              required: ["holiday_date", "name"]
+              properties:
+                branch_id:
+                  type: "integer"
+                holiday_date:
+                  type: "string"
+                  format: "date"
+                name:
+                  type: "string"
+      responses:
+        "201":
+          description: "Holiday created"
+  /holidays/{id}:
+    delete:
+      tags: ["System"]
+      summary: "Delete a library holiday (requires settings:write)"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "Holiday deleted"
+  /audit-logs:
+    get:
+      tags: ["System"]
+      summary: "Paginated immutable audit logs (requires audit:read)"
+      parameters:
+        - name: "page"
+          in: "query"
+          schema:
+            type: "integer"
+        - name: "limit"
+          in: "query"
+          schema:
+            type: "integer"
+        - name: "entity_type"
+          in: "query"
+          schema:
+            type: "string"
+        - name: "action"
+          in: "query"
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "Paginated audit log entries"
+  /notifications:
+    get:
+      tags: ["System"]
+      summary: "List notifications scoped to current user"
+      responses:
+        "200":
+          description: "User-scoped notifications"
+    delete:
+      tags: ["System"]
+      summary: "Clear notifications scoped to current user"
+      responses:
+        "200":
+          description: "Current user's notifications cleared"
+  /notifications/read-all:
+    patch:
+      tags: ["System"]
+      summary: "Mark all notifications read for current user"
+      responses:
+        "200":
+          description: "Marked read for current user"
+  /health/live:
+    get:
+      tags: ["System"]
+      summary: "Liveness probe"
+      security: []
+      responses:
+        "200":
+          description: "Process is live"
+  /health/ready:
+    get:
+      tags: ["System"]
+      summary: "Readiness probe with MySQL check and pool metrics"
+      security: []
+      responses:
+        "200":
+          description: "Database connected and pool healthy"
+        "503":
+          description: "Database readiness failed"
+  /admin/users:
+    get:
+      tags: ["Auth"]
+      summary: "List staff and patron user accounts (requires Admin or SUPER_ADMIN)"
+      parameters:
+        - name: "page"
+          in: "query"
+          schema:
+            type: "integer"
+        - name: "limit"
+          in: "query"
+          schema:
+            type: "integer"
+        - name: "role"
+          in: "query"
+          schema:
+            type: "string"
+        - name: "q"
+          in: "query"
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "Paginated users list"
+    post:
+      tags: ["Auth"]
+      summary: "Create a staff or user account with assigned role (requires Admin or SUPER_ADMIN)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              required: ["full_name", "email", "password", "role"]
+              properties:
+                full_name:
+                  type: "string"
+                email:
+                  type: "string"
+                  format: "email"
+                password:
+                  type: "string"
+                phone:
+                  type: "string"
+                role:
+                  type: "string"
+      responses:
+        "201":
+          description: "User created"
+        "409":
+          description: "Email already exists"
+  /admin/users/{id}/role:
+    patch:
+      tags: ["Auth"]
+      summary: "Update a user's assigned role (requires Admin or SUPER_ADMIN)"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              required: ["role"]
+              properties:
+                role:
+                  type: "string"
+      responses:
+        "200":
+          description: "User role updated"
+        "404":
+          description: "User not found"
+  /announcements:
+    get:
+      tags: ["System"]
+      summary: "List currently active public library announcements"
+      security: []
+      responses:
+        "200":
+          description: "Active announcements list"
+    post:
+      tags: ["System"]
+      summary: "Create announcement banner (requires Admin, SUPER_ADMIN, or LIBRARIAN)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              required: ["title", "message"]
+              properties:
+                title:
+                  type: "string"
+                message:
+                  type: "string"
+                severity:
+                  type: "string"
+                  enum: ["INFO", "WARNING", "CRITICAL"]
+                is_active:
+                  type: "boolean"
+                starts_at:
+                  type: "string"
+                  format: "date-time"
+                ends_at:
+                  type: "string"
+                  format: "date-time"
+      responses:
+        "201":
+          description: "Announcement created"
+  /announcements/all:
+    get:
+      tags: ["System"]
+      summary: "List all announcements including inactive and scheduled (requires Admin, SUPER_ADMIN, or LIBRARIAN)"
+      responses:
+        "200":
+          description: "All announcements list"
+  /announcements/{id}:
+    patch:
+      tags: ["System"]
+      summary: "Update an announcement (requires Admin, SUPER_ADMIN, or LIBRARIAN)"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "Announcement updated"
+    delete:
+      tags: ["System"]
+      summary: "Delete an announcement (requires Admin, SUPER_ADMIN, or LIBRARIAN)"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "Announcement deleted"
+  /books/isbn-lookup/{isbn}:
+    get:
+      tags: ["Catalog"]
+      summary: "Auto-fetch book metadata from OpenLibrary by ISBN (requires catalog:create)"
+      parameters:
+        - name: "isbn"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "Fetched bibliographic metadata"
+  /books/import:
+    post:
+      tags: ["Catalog"]
+      summary: "Bulk CSV/JSON catalog import with dry-run validation (requires catalog:import)"
+      responses:
+        "200":
+          description: "Dry-run preview or import summary"
+  /copies/labels/pdf:
+    post:
+      tags: ["Catalog"]
+      summary: "Generate printable QR/barcode label sheet PDF (requires inventory:read)"
+      responses:
+        "200":
+          description: "PDF binary stream"
+  /members/import:
+    post:
+      tags: ["Members"]
+      summary: "Bulk member cohort import with dry-run validation (requires members:import)"
+      responses:
+        "200":
+          description: "Dry-run preview or import summary"
+  /borrowings/overdue-reminders:
+    post:
+      tags: ["Circulation"]
+      summary: "Trigger overdue and expiring hold reminder notifications (requires circulation:manage)"
+      responses:
+        "200":
+          description: "Summary of notifications sent"
+  /reports/analytics/reconciliation:
+    get:
+      tags: ["Reports"]
+      summary: "Daily cash-register reconciliation grouped by payment method (requires reports:read)"
+      parameters:
+        - name: "from"
+          in: "query"
+          schema:
+            type: "string"
+            format: "date"
+        - name: "to"
+          in: "query"
+          schema:
+            type: "string"
+            format: "date"
+      responses:
+        "200":
+          description: "Reconciliation breakdown"
+  /reports/analytics/aging:
+    get:
+      tags: ["Reports"]
+      summary: "Unpaid fine receivables aging buckets (requires reports:read)"
+      responses:
+        "200":
+          description: "Aging bucket totals"
+  /acquisition-requests:
+    get:
+      tags: ["Engagement"]
+      summary: "List patron book acquisition suggestions with upvote counts"
+      responses:
+        "200":
+          description: "Acquisition requests list"
+    post:
+      tags: ["Engagement"]
+      summary: "Submit a new book suggestion"
+      responses:
+        "201":
+          description: "Suggestion created"
+  /acquisition-requests/{id}:
+    patch:
+      tags: ["Engagement"]
+      summary: "Update acquisition suggestion status and review notes (requires Admin)"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "Suggestion updated"
+  /acquisition-requests/{id}/vote:
+    post:
+      tags: ["Engagement"]
+      summary: "Toggle upvote on a book suggestion"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "Upvote toggled"
+  /opac/books/{id}/reviews:
+    get:
+      tags: ["Engagement"]
+      summary: "List published patron reviews and average rating for a book"
+      security: []
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "Published reviews and summary"
+  /books/{id}/reviews:
+    post:
+      tags: ["Engagement"]
+      summary: "Submit a star rating and text review for a book"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        "201":
+          description: "Review submitted"
+  /reviews/{id}:
+    patch:
+      tags: ["Engagement"]
+      summary: "Moderate a patron review (requires Admin)"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "Review moderated"
+  /inventory-audits:
+    get:
+      tags: ["Engagement"]
+      summary: "List physical shelf stocktake audits (requires Admin)"
+      responses:
+        "200":
+          description: "Inventory audits list"
+    post:
+      tags: ["Engagement"]
+      summary: "Start a physical shelf stocktake audit session (requires Admin)"
+      responses:
+        "201":
+          description: "Audit session started"
+  /inventory-audits/{id}/scan:
+    post:
+      tags: ["Engagement"]
+      summary: "Record a barcode scan during an active stocktake audit (requires Admin)"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        "201":
+          description: "Scan recorded"
+  /inventory-audits/{id}/complete:
+    post:
+      tags: ["Engagement"]
+      summary: "Mark a stocktake audit session as completed (requires Admin)"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "Audit completed"
+  /inventory-audits/{id}/report:
+    get:
+      tags: ["Engagement"]
+      summary: "Get stocktake discrepancy reconciliation report (requires Admin)"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "Discrepancy report"

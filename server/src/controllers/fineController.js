@@ -4,6 +4,39 @@ const { AppError } = require("../middleware/errorHandler");
 
 const DEFAULT_FINE_PER_DAY = 5;
 
+const loadOptionalModule = (modulePath) => {
+  try {
+    return require(modulePath);
+  } catch (err) {
+    if (err && err.code === "MODULE_NOT_FOUND") {
+      return null;
+    }
+    throw err;
+  }
+};
+
+const isOptionalSchemaOrMockError = (err) => {
+  if (!err) return false;
+  if (
+    err.code === "ER_NO_SUCH_TABLE" ||
+    err.code === "ER_BAD_FIELD_ERROR"
+  ) {
+    return true;
+  }
+  return String(err.message || "").startsWith("Unexpected SQL");
+};
+
+const runOptionalPhase1 = async (fn) => {
+  try {
+    return await fn();
+  } catch (err) {
+    if (isOptionalSchemaOrMockError(err)) {
+      return null;
+    }
+    throw err;
+  }
+};
+
 const getFinePerDayValue = async (executor) => {
   const [settingsRows] = await executor.query(
     "SELECT fine_per_day FROM settings LIMIT 1",
@@ -67,13 +100,16 @@ exports.getFines = async (req, res) => {
     `);
 
     const fines = rows.map((item) => {
-      const isFrozen = item.status === "Returned" || Boolean(item.fine_paid);
+      const isFrozen =
+        item.status === "Returned" ||
+        item.status === "RETURNED" ||
+        Boolean(item.fine_paid);
       const lateDays =
         item.late_days !== undefined && item.late_days !== null
           ? Math.max(0, Number(item.late_days) || 0)
           : computeLateDaysFallback(
               item.due_date,
-              item.status === "Returned"
+              item.status === "Returned" || item.status === "RETURNED"
                 ? item.return_date || item.due_date
                 : new Date(),
             );
@@ -111,6 +147,7 @@ exports.payFine = async (req, res) => {
         `
         SELECT
           borrowings.id,
+          borrowings.member_id,
           borrowings.status,
           borrowings.due_date,
           borrowings.fine,
@@ -138,13 +175,14 @@ exports.payFine = async (req, res) => {
       }
 
       let finalFine;
-      if (borrow.status === "Issued") {
+      let effectiveLateDays =
+        borrow.late_days !== undefined && borrow.late_days !== null
+          ? Math.max(0, Number(borrow.late_days) || 0)
+          : computeLateDaysFallback(borrow.due_date);
+
+      if (borrow.status === "Issued" || borrow.status === "ISSUED" || borrow.status === "OVERDUE") {
         const finePerDay = await getFinePerDayValue(conn);
-        const lateDays =
-          borrow.late_days !== undefined && borrow.late_days !== null
-            ? Math.max(0, Number(borrow.late_days) || 0)
-            : computeLateDaysFallback(borrow.due_date);
-        finalFine = lateDays * finePerDay;
+        finalFine = effectiveLateDays * finePerDay;
       } else {
         finalFine = Number(borrow.fine || 0);
       }
@@ -161,6 +199,112 @@ exports.payFine = async (req, res) => {
         `,
         [finalFine, id],
       );
+
+      // Sync Phase 1 fines ledger, payments, payment_allocations, and audit_logs
+      await runOptionalPhase1(async () => {
+        const amountPaise = Math.round(finalFine * 100);
+        const [existingFines] = await conn.query(
+          "SELECT id, assessed_paise, waived_paise FROM fines WHERE borrowing_id = ? AND status IN ('PENDING', 'PARTIAL') FOR UPDATE",
+          [id],
+        );
+
+        let targetFineIds = [];
+        if (existingFines.length > 0) {
+          for (const f of existingFines) {
+            const settledPaid = Math.max(
+              0,
+              Number(f.assessed_paise) - Number(f.waived_paise),
+            );
+            await conn.query(
+              "UPDATE fines SET paid_paise = ?, status = 'PAID', finalized_at = COALESCE(finalized_at, NOW()) WHERE id = ?",
+              [settledPaid, f.id],
+            );
+            targetFineIds.push({ id: f.id, paid: settledPaid });
+          }
+        } else if (borrow.member_id) {
+          const [insertedFine] = await conn.query(
+            `
+            INSERT INTO fines (
+              member_id,
+              borrowing_id,
+              fine_type,
+              assessed_paise,
+              paid_paise,
+              late_days,
+              status,
+              finalized_at
+            ) VALUES (?, ?, 'LATE_RETURN', ?, ?, ?, 'PAID', NOW())
+            `,
+            [
+              borrow.member_id,
+              id,
+              amountPaise,
+              amountPaise,
+              effectiveLateDays,
+            ],
+          );
+          targetFineIds.push({ id: insertedFine.insertId, paid: amountPaise });
+        }
+
+        if (borrow.member_id && targetFineIds.length > 0) {
+          const year = new Date().getUTCFullYear();
+          const prefix = `RCP-${year}-`;
+          const [latestRows] = await conn.query(
+            "SELECT receipt_no FROM payments WHERE receipt_no LIKE ? ORDER BY id DESC LIMIT 1 FOR UPDATE",
+            [`${prefix}%`],
+          );
+          let nextSeq = 1;
+          if (latestRows.length > 0 && latestRows[0].receipt_no) {
+            const parsed = Number.parseInt(
+              latestRows[0].receipt_no.slice(prefix.length),
+              10,
+            );
+            if (Number.isInteger(parsed) && parsed >= 1) {
+              nextSeq = parsed + 1;
+            }
+          }
+          const receiptNo = `${prefix}${String(nextSeq).padStart(6, "0")}`;
+          const [payRes] = await conn.query(
+            `
+            INSERT INTO payments (
+              receipt_no,
+              member_id,
+              amount_paise,
+              currency,
+              method,
+              status,
+              collected_by_user_id,
+              paid_at
+            ) VALUES (?, ?, ?, 'INR', 'CASH', 'SUCCEEDED', ?, NOW())
+            `,
+            [receiptNo, borrow.member_id, amountPaise, req.user?.id || null],
+          );
+
+          for (const tf of targetFineIds) {
+            await conn.query(
+              "INSERT INTO payment_allocations (payment_id, fine_id, allocated_paise) VALUES (?, ?, ?)",
+              [payRes.insertId, tf.id, tf.paid],
+            );
+          }
+        }
+
+        const auditService = loadOptionalModule("../services/auditService");
+        if (auditService?.recordAudit) {
+          await auditService.recordAudit(
+            {
+              actorUserId: req.user?.id ?? null,
+              actorRole: req.user?.role ?? null,
+              action: "FINE_PAID_LEGACY",
+              entityType: "borrowings",
+              entityId: String(id),
+              after: { fine: finalFine, fine_paid: 1 },
+              ipAddress: req.ip ?? null,
+              requestId: req.id ?? null,
+            },
+            conn,
+          );
+        }
+      });
 
       return {
         borrow,

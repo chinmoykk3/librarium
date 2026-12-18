@@ -1,65 +1,138 @@
 import { useEffect, useState } from "react";
-import { addMember, updateMember } from "../../services/memberService";
 import { toast } from "react-toastify";
 
+import { extractErrorMessage } from "../../api/axios";
+import {
+  addMemberV1,
+  updateMemberV1,
+  getMembershipTiers,
+} from "../../services/memberService";
+
+const FALLBACK_TIERS = [
+  { id: null, code: "STUDENT", name: "Student" },
+  { id: null, code: "FACULTY", name: "Faculty" },
+  { id: null, code: "STANDARD", name: "Standard" },
+  { id: null, code: "ALUMNI", name: "Alumni" },
+  { id: null, code: "PUBLIC", name: "Public" },
+];
+
+function createInitialForm(member) {
+  if (!member) {
+    return {
+      full_name: "",
+      email: "",
+      phone: "",
+      address: "",
+      membership_type: "",
+      tier_id: "",
+      department: "",
+      join_date: "",
+    };
+  }
+  return {
+    full_name: member.full_name || "",
+    email: member.email || "",
+    phone: member.phone || "",
+    address: member.address || "",
+    membership_type: member.membership_type || member.tier_name || "",
+    tier_id: member.tier_id ? String(member.tier_id) : "",
+    department: member.department || "",
+    join_date: member.join_date ? String(member.join_date).substring(0, 10) : "",
+  };
+}
+
 function MemberForm({ member, onSuccess }) {
-  const [form, setForm] = useState({
-    full_name: "",
-    email: "",
-    phone: "",
-    address: "",
-    membership_type: "",
-    join_date: "",
-  });
+  const [tiers, setTiers] = useState(FALLBACK_TIERS);
+  const [submitting, setSubmitting] = useState(false);
+  const [form, setForm] = useState(() => createInitialForm(member));
 
   useEffect(() => {
-    if (member) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setForm({
-        full_name: member.full_name || "",
-        email: member.email || "",
-        phone: member.phone || "",
-        address: member.address || "",
-        membership_type: member.membership_type || "",
-        join_date: member.join_date ? member.join_date.substring(0, 10) : "",
-      });
-    } else {
-      setForm({
-        full_name: "",
-        email: "",
-        phone: "",
-        address: "",
-        membership_type: "",
-        join_date: "",
-      });
-    }
-  }, [member]);
+    let active = true;
+
+    const loadTiers = async () => {
+      try {
+        const data = await getMembershipTiers();
+        if (active && Array.isArray(data) && data.length > 0) {
+          setTiers(data);
+        }
+      } catch {
+        // Keep fallback tiers if endpoint unavailable
+      }
+    };
+
+    loadTiers();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleChange = (e) => {
-    setForm({
-      ...form,
+    setForm((prev) => ({
+      ...prev,
       [e.target.name]: e.target.value,
-    });
+    }));
+  };
+
+  const handleTierChange = (e) => {
+    const val = e.target.value;
+    const matched = tiers.find(
+      (t) =>
+        String(t.id ?? "") === val ||
+        t.name === val ||
+        t.code === val
+    );
+    setForm((prev) => ({
+      ...prev,
+      tier_id: matched?.id ? String(matched.id) : "",
+      membership_type: matched ? matched.name : val,
+    }));
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
 
     try {
+      setSubmitting(true);
+      const payload = {
+        full_name: form.full_name,
+        email: form.email,
+        phone: form.phone,
+        address: form.address,
+        membership_type: form.membership_type,
+        join_date: form.join_date,
+      };
+      if (form.tier_id) {
+        payload.tier_id = Number(form.tier_id);
+      }
+      if (form.department.trim()) {
+        payload.department = form.department.trim();
+      }
+
       if (member) {
-        await updateMember(member.id, form);
+        await updateMemberV1(member.id, payload);
         toast.success("Member Updated Successfully");
       } else {
-        await addMember(form);
+        await addMemberV1(payload);
         toast.success("Member Added Successfully");
       }
 
       onSuccess();
     } catch (err) {
       console.error(err);
-      toast.error("Something went wrong");
+      toast.error(extractErrorMessage(err, "Unable to save member record"));
+    } finally {
+      setSubmitting(false);
     }
   };
+
+  const selectedTierValue =
+    form.tier_id ||
+    tiers.find(
+      (t) =>
+        t.name === form.membership_type ||
+        t.code === form.membership_type
+    )?.id?.toString() ||
+    form.membership_type;
 
   const inputClass =
     "h-9 w-full px-3 rounded-[4px] bg-[var(--bg-elevated)] border border-[var(--border-strong)] text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB]";
@@ -116,22 +189,43 @@ function MemberForm({ member, onSuccess }) {
         </div>
 
         <div>
-          <label className={labelClass} htmlFor="member-type">
-            Membership Type
+          <label className={labelClass} htmlFor="member-tier">
+            Membership Tier
           </label>
           <select
-            id="member-type"
-            name="membership_type"
-            value={form.membership_type}
-            onChange={handleChange}
+            id="member-tier"
+            value={selectedTierValue}
+            onChange={handleTierChange}
             className={inputClass}
           >
-            <option value="">Select Membership</option>
-            <option value="Student">Student</option>
-            <option value="Faculty">Faculty</option>
-            <option value="Standard">Standard</option>
-            <option value="Premium">Premium</option>
+            <option value="">Select Membership Tier</option>
+            {tiers.map((tier) => {
+              const optionValue = tier.id ? String(tier.id) : tier.name;
+              const limitLabel = tier.max_active_loans
+                ? ` (${tier.max_active_loans} books · ${tier.loan_days}d)`
+                : "";
+              return (
+                <option key={tier.code || tier.name} value={optionValue}>
+                  {tier.name}
+                  {limitLabel}
+                </option>
+              );
+            })}
           </select>
+        </div>
+
+        <div>
+          <label className={labelClass} htmlFor="member-department">
+            Department / Cohort
+          </label>
+          <input
+            id="member-department"
+            name="department"
+            placeholder="e.g. Computer Science"
+            value={form.department}
+            onChange={handleChange}
+            className={inputClass}
+          />
         </div>
 
         <div>
@@ -167,9 +261,14 @@ function MemberForm({ member, onSuccess }) {
       <div className="pt-2 border-t border-[var(--border-hairline)] flex justify-end">
         <button
           type="submit"
-          className="h-9 px-5 rounded-[4px] bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] text-white text-[13px] font-medium transition-colors"
+          disabled={submitting}
+          className="h-9 px-5 rounded-[4px] bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] text-white text-[13px] font-medium transition-colors disabled:opacity-60 cursor-pointer"
         >
-          {member ? "Update Member" : "Save Member"}
+          {submitting
+            ? "Saving..."
+            : member
+            ? "Update Member"
+            : "Save Member"}
         </button>
       </div>
     </form>

@@ -1,83 +1,71 @@
 const service = require("../services/notificationService");
 
 // GET
-exports.getNotifications = async (req, res) => {
+exports.getNotifications = async (req, res, next) => {
   try {
-    const notifications = await service.getNotifications();
-
-    res.json(notifications);
+    const notifications = await service.getNotifications(req.user?.id);
+    return res.json(notifications);
   } catch (err) {
-    console.log(err);
-    res.status(500).json({ message: err.message });
+    return next(err);
   }
 };
 
 // POST
-exports.addNotification = async (req, res) => {
+exports.addNotification = async (req, res, next) => {
   try {
     await service.addNotification(req.body);
-
-    res.json({
+    return res.status(201).json({
       message: "Notification Added",
     });
   } catch (err) {
-    console.log(err);
-    res.status(500).json({ message: err.message });
+    return next(err);
   }
 };
 
-// PUT
-exports.markRead = async (req, res) => {
+// PUT / PATCH
+exports.markRead = async (req, res, next) => {
   try {
-    await service.markRead(req.params.id);
-
-    res.json({
+    await service.markRead(req.params.id, req.user?.id);
+    return res.json({
       message: "Notification Updated",
     });
   } catch (err) {
-    console.log(err);
-    res.status(500).json({ message: err.message });
+    return next(err);
   }
 };
 
-// PUT ALL
-exports.markAllRead = async (req, res) => {
+// PUT / PATCH ALL
+exports.markAllRead = async (req, res, next) => {
   try {
-    await service.markAllRead();
-
-    res.json({
+    await service.markAllRead(req.user?.id);
+    return res.json({
       message: "All Notifications Read",
     });
   } catch (err) {
-    console.log(err);
-    res.status(500).json({ message: err.message });
+    return next(err);
   }
 };
 
 // DELETE ONE
-exports.deleteNotification = async (req, res) => {
+exports.deleteNotification = async (req, res, next) => {
   try {
-    await service.deleteNotification(req.params.id);
-
-    res.json({
+    await service.deleteNotification(req.params.id, req.user?.id);
+    return res.json({
       message: "Deleted",
     });
   } catch (err) {
-    console.log(err);
-    res.status(500).json({ message: err.message });
+    return next(err);
   }
 };
 
-// DELETE ALL
-exports.clearNotifications = async (req, res) => {
+// DELETE ALL (scoped to req.user.id + legacy NULL rows)
+exports.clearNotifications = async (req, res, next) => {
   try {
-    await service.clearNotifications();
-
-    res.json({
+    await service.clearNotifications(req.user?.id);
+    return res.json({
       message: "All Notifications Deleted",
     });
   } catch (err) {
-    console.log(err);
-    res.status(500).json({ message: err.message });
+    return next(err);
   }
 };

@@ -11,7 +11,10 @@ import {
   TbPlus,
   TbChevronLeft,
   TbChevronRight,
+  TbUpload,
+  TbBarcode,
 } from "react-icons/tb";
+import { toast } from "react-toastify";
 
 import MainLayout from "../layouts/MainLayout";
 
@@ -23,8 +26,18 @@ import BookStats from "../components/books/BookStats";
 import BookCard from "../components/books/BookCard";
 import BookQRModal from "../components/books/BookQRModal";
 
-import { getBooks, deleteBook } from "../services/bookService";
+import { extractErrorMessage } from "../api/axios";
+import {
+  getBooks,
+  deleteBook,
+  bulkImportBooks,
+  downloadCopyLabelsPdf,
+} from "../services/bookService";
 import { exportBooksExcel } from "../utils/exportBooksExcel";
+
+const SAMPLE_CSV = `title,author,category,isbn,published_year,quantity
+Clean Architecture,Robert C. Martin,Software Engineering,9780134494166,2017,4
+Designing Data-Intensive Applications,Martin Kleppmann,Distributed Systems,9781449373320,2017,3`;
 
 function Books() {
   const [books, setBooks] = useState([]);
@@ -44,12 +57,18 @@ function Books() {
   const [qrBook, setQrBook] = useState(null);
   const [qrOpen, setQrOpen] = useState(false);
 
+  const [importOpen, setImportOpen] = useState(false);
+  const [importText, setImportText] = useState(SAMPLE_CSV);
+  const [importReport, setImportReport] = useState(null);
+  const [importing, setImporting] = useState(false);
+  const [printingLabels, setPrintingLabels] = useState(false);
+
   const booksPerPage = 10;
 
   const loadBooks = async () => {
     try {
       const res = await getBooks();
-      setBooks(res.data);
+      setBooks(res.data?.data ?? res.data ?? []);
     } catch (err) {
       console.error(err);
     }
@@ -62,7 +81,7 @@ function Books() {
       try {
         const res = await getBooks();
         if (!ignore) {
-          setBooks(res.data);
+          setBooks(res.data?.data ?? res.data ?? []);
         }
       } catch (err) {
         console.error(err);
@@ -106,6 +125,7 @@ function Books() {
       Swal.fire({
         icon: "error",
         title: "Unable to delete book",
+        text: extractErrorMessage(err, "Book could not be deleted."),
       });
     }
   };
@@ -131,7 +151,67 @@ function Books() {
     doc.save(`Librarium_Catalog_${new Date().toISOString().slice(0, 10)}.pdf`);
   };
 
-  const categories = ["All", ...new Set(books.map((book) => book.category).filter(Boolean))];
+  const handlePrintLabels = async () => {
+    try {
+      setPrintingLabels(true);
+      await downloadCopyLabelsPdf({});
+      toast.success("Barcode label sheet downloaded");
+    } catch (err) {
+      toast.error(
+        extractErrorMessage(err, "Unable to generate barcode labels PDF")
+      );
+    } finally {
+      setPrintingLabels(false);
+    }
+  };
+
+  const handleImportFile = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    setImportText(text);
+    setImportReport(null);
+  };
+
+  const runBulkImport = async (dryRun) => {
+    const raw = importText.trim();
+    if (!raw) {
+      toast.error("Paste CSV or JSON catalog rows first");
+      return;
+    }
+
+    try {
+      setImporting(true);
+      let payload = { dryRun };
+      if (raw.startsWith("[") || raw.startsWith("{")) {
+        const parsed = JSON.parse(raw);
+        payload.rows = Array.isArray(parsed) ? parsed : parsed.rows || [];
+      } else {
+        payload.csv = raw;
+      }
+
+      const report = await bulkImportBooks(payload);
+      setImportReport(report);
+
+      if (!dryRun) {
+        toast.success(
+          `Imported ${report?.imported ?? report?.created ?? 0} catalog records`
+        );
+        loadBooks();
+      } else {
+        toast.info("Dry-run validation completed");
+      }
+    } catch (err) {
+      toast.error(extractErrorMessage(err, "Bulk import failed"));
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const categories = [
+    "All",
+    ...new Set(books.map((book) => book.category).filter(Boolean)),
+  ];
 
   const filteredBooks = books
     .filter((book) => {
@@ -177,7 +257,7 @@ function Books() {
             Catalog Holdings
           </h1>
           <p className="text-[13px] text-[var(--text-secondary)] mt-1">
-            Institutional inventory registry, copy availability, and QR tags
+            Institutional inventory registry, copy availability, barcode labels, and bulk import
           </p>
         </div>
 
@@ -191,7 +271,7 @@ function Books() {
             <button
               type="button"
               onClick={() => setView("table")}
-              className={`h-full px-3 rounded-[2px] text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors ${
+              className={`h-full px-3 rounded-[2px] text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                 view === "table"
                   ? "bg-[var(--bg-subtle)] text-[var(--text-primary)]"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -204,7 +284,7 @@ function Books() {
             <button
               type="button"
               onClick={() => setView("cards")}
-              className={`h-full px-3 rounded-[2px] text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors ${
+              className={`h-full px-3 rounded-[2px] text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                 view === "cards"
                   ? "bg-[var(--bg-subtle)] text-[var(--text-primary)]"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -217,8 +297,30 @@ function Books() {
 
           <button
             type="button"
+            onClick={handlePrintLabels}
+            disabled={printingLabels}
+            className="h-9 px-3 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-subtle)] text-[var(--text-primary)] text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors disabled:opacity-60 cursor-pointer"
+          >
+            <TbBarcode size={16} strokeWidth={1.6} />
+            <span>{printingLabels ? "Generating..." : "Barcode Labels PDF"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setImportReport(null);
+              setImportOpen(true);
+            }}
+            className="h-9 px-3 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-subtle)] text-[var(--text-primary)] text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+          >
+            <TbUpload size={16} strokeWidth={1.6} />
+            <span>Bulk Import</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => exportBooksExcel(filteredBooks)}
-            className="h-9 px-3 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-subtle)] text-[var(--text-primary)] text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors"
+            className="h-9 px-3 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-subtle)] text-[var(--text-primary)] text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <TbFileSpreadsheet size={16} strokeWidth={1.6} />
             <span>Export Excel</span>
@@ -227,7 +329,7 @@ function Books() {
           <button
             type="button"
             onClick={() => handleExportPDF(filteredBooks)}
-            className="h-9 px-3 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-subtle)] text-[var(--text-primary)] text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors"
+            className="h-9 px-3 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-subtle)] text-[var(--text-primary)] text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <TbFileTypePdf size={16} strokeWidth={1.6} />
             <span>Export PDF</span>
@@ -239,7 +341,7 @@ function Books() {
               setSelectedBook(null);
               setOpen(true);
             }}
-            className="h-9 px-4 rounded-[4px] bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] text-white text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors"
+            className="h-9 px-4 rounded-[4px] bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] text-white text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <TbPlus size={16} strokeWidth={1.6} />
             <span>Add Book</span>
@@ -336,17 +438,17 @@ function Books() {
             <BookCard
               key={book.id}
               book={book}
-              onView={(book) => {
-                setViewBook(book);
+              onView={(item) => {
+                setViewBook(item);
                 setViewOpen(true);
               }}
-              onEdit={(book) => {
-                setSelectedBook(book);
+              onEdit={(item) => {
+                setSelectedBook(item);
                 setOpen(true);
               }}
               onDelete={handleDelete}
-              onQR={(book) => {
-                setQrBook(book);
+              onQR={(item) => {
+                setQrBook(item);
                 setQrOpen(true);
               }}
             />
@@ -360,7 +462,7 @@ function Books() {
           type="button"
           disabled={safePage <= 1}
           onClick={() => setCurrentPage(safePage - 1)}
-          className="h-8 px-3 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] text-[13px] font-medium inline-flex items-center gap-1 disabled:opacity-40 disabled:pointer-events-none transition-colors"
+          className="h-8 px-3 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] text-[13px] font-medium inline-flex items-center gap-1 disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
         >
           <TbChevronLeft size={15} strokeWidth={1.6} />
           <span>Previous</span>
@@ -374,7 +476,7 @@ function Books() {
           type="button"
           disabled={safePage >= totalPages}
           onClick={() => setCurrentPage(safePage + 1)}
-          className="h-8 px-3 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] text-[13px] font-medium inline-flex items-center gap-1 disabled:opacity-40 disabled:pointer-events-none transition-colors"
+          className="h-8 px-3 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] text-[13px] font-medium inline-flex items-center gap-1 disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
         >
           <span>Next</span>
           <TbChevronRight size={15} strokeWidth={1.6} />
@@ -388,6 +490,7 @@ function Books() {
         onClose={() => setOpen(false)}
       >
         <BookForm
+          key={selectedBook?.id ?? "new"}
           book={selectedBook}
           onSuccess={() => {
             setOpen(false);
@@ -396,11 +499,94 @@ function Books() {
         />
       </BookModal>
 
+      {/* Bulk Import Modal */}
+      <BookModal
+        open={importOpen}
+        title="Bulk Catalog Import (CSV / JSON)"
+        onClose={() => setImportOpen(false)}
+      >
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label
+              htmlFor="bulk-import-file"
+              className="text-[12px] font-medium text-[var(--text-secondary)]"
+            >
+              Upload `.csv` / `.json` or paste rows below
+            </label>
+            <input
+              id="bulk-import-file"
+              type="file"
+              accept=".csv,.json,text/csv,application/json"
+              onChange={handleImportFile}
+              className="text-[12px] text-[var(--text-secondary)] file:mr-2 file:h-8 file:px-2.5 file:rounded-[4px] file:border file:border-[var(--border-strong)] file:bg-[var(--bg-elevated)] file:text-[12px] file:text-[var(--text-primary)] cursor-pointer"
+            />
+          </div>
+
+          <textarea
+            rows={7}
+            value={importText}
+            onChange={(e) => {
+              setImportText(e.target.value);
+              setImportReport(null);
+            }}
+            placeholder="Paste CSV with header or JSON array..."
+            className="w-full rounded-[4px] bg-[var(--bg-elevated)] border border-[var(--border-strong)] p-3 font-mono text-[12px] text-[var(--text-primary)] outline-none focus:border-[#2563EB]"
+          />
+
+          {importReport && (
+            <div className="rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-3 space-y-2 text-[12px]">
+              <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums">
+                <span className="text-[var(--text-primary)]">
+                  Total: {importReport.total ?? 0}
+                </span>
+                <span className="text-[#15803D] dark:text-[#34D399]">
+                  Valid/Imported: {importReport.imported ?? importReport.valid ?? 0}
+                </span>
+                <span className="text-[#B45309] dark:text-[#FBBF24]">
+                  Skipped/Errors: {(importReport.errors || []).length}
+                </span>
+              </div>
+              {Array.isArray(importReport.errors) &&
+                importReport.errors.length > 0 && (
+                  <ul className="max-h-28 overflow-y-auto space-y-1 font-mono text-[11px] text-[#B91C1C] dark:text-[#F87171]">
+                    {importReport.errors.map((errItem, idx) => (
+                      <li key={idx}>
+                        Row {errItem.row ?? idx + 1}:{" "}
+                        {errItem.reason || errItem.message || JSON.stringify(errItem)}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+            </div>
+          )}
+
+          <div className="pt-2 border-t border-[var(--border-hairline)] flex flex-wrap justify-end gap-2">
+            <button
+              type="button"
+              disabled={importing}
+              onClick={() => runBulkImport(true)}
+              className="h-9 px-4 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-subtle)] text-[var(--text-primary)] text-[13px] font-medium transition-colors disabled:opacity-60 cursor-pointer"
+            >
+              {importing ? "Validating..." : "Dry-Run Validate"}
+            </button>
+            <button
+              type="button"
+              disabled={importing}
+              onClick={() => runBulkImport(false)}
+              className="h-9 px-4 rounded-[4px] bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] text-white text-[13px] font-medium transition-colors disabled:opacity-60 cursor-pointer"
+            >
+              {importing ? "Importing..." : "Commit Import"}
+            </button>
+          </div>
+        </div>
+      </BookModal>
+
       {/* View Modal */}
       <BookDetailsModal
         open={viewOpen}
         book={viewBook}
         onClose={() => setViewOpen(false)}
+        onCopyAdded={loadBooks}
       />
 
       {/* QR Modal */}

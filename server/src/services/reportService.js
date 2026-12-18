@@ -3,10 +3,26 @@ const db = require("../config/db");
 const FORMULA_PREFIX_REGEX = /^[=+\-@\t\r]/;
 const DEFAULT_FINE_PER_DAY = 5;
 
+const loadCsvSafe = () => {
+  try {
+    return require("../utils/csvSafe");
+  } catch (err) {
+    if (err && err.code === "MODULE_NOT_FOUND") {
+      return null;
+    }
+    throw err;
+  }
+};
+
 /**
  * Neutralize spreadsheet formula-injection payloads in CSV/Excel export cells.
  */
 exports.sanitizeCell = (value) => {
+  const csvSafe = loadCsvSafe();
+  if (csvSafe?.sanitizeCsvCell) {
+    return csvSafe.sanitizeCsvCell(value);
+  }
+
   if (value === null || value === undefined) {
     return "";
   }
@@ -23,6 +39,11 @@ exports.sanitizeCell = (value) => {
  * Sanitize every cell in an array or plain-object row for safe spreadsheet export.
  */
 exports.sanitizeRow = (row) => {
+  const csvSafe = loadCsvSafe();
+  if (csvSafe?.sanitizeCsvRow) {
+    return csvSafe.sanitizeCsvRow(row);
+  }
+
   if (Array.isArray(row)) {
     return row.map((cell) => exports.sanitizeCell(cell));
   }
@@ -47,15 +68,15 @@ exports.getSummaryReport = async () => {
     "SELECT COUNT(*) AS totalMembers FROM members",
   );
   const [[issued]] = await db.query(
-    "SELECT COUNT(*) AS issuedBooks FROM borrowings WHERE status='Issued'",
+    "SELECT COUNT(*) AS issuedBooks FROM borrowings WHERE status IN ('Issued', 'ISSUED', 'OVERDUE')",
   );
   const [[returned]] = await db.query(
-    "SELECT COUNT(*) AS returnedBooks FROM borrowings WHERE status='Returned'",
+    "SELECT COUNT(*) AS returnedBooks FROM borrowings WHERE status IN ('Returned', 'RETURNED')",
   );
   const [[overdue]] = await db.query(`
     SELECT COUNT(*) AS overdueBooks
     FROM borrowings
-    WHERE status='Issued'
+    WHERE status IN ('Issued', 'ISSUED', 'OVERDUE')
       AND due_date < CURDATE()
   `);
   const [[categories]] = await db.query(
@@ -131,7 +152,7 @@ exports.getOverdueReport = async () => {
     FROM borrowings
     JOIN books ON books.id = borrowings.book_id
     JOIN members ON members.id = borrowings.member_id
-    WHERE borrowings.status = 'Issued'
+    WHERE borrowings.status IN ('Issued', 'ISSUED', 'OVERDUE')
       AND borrowings.due_date < CURDATE()
     ORDER BY borrowings.due_date ASC
   `,

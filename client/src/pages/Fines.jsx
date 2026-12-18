@@ -3,22 +3,74 @@ import Swal from "sweetalert2";
 import { TbSearch } from "react-icons/tb";
 
 import MainLayout from "../layouts/MainLayout";
-
 import FineStats from "../components/fines/FineStats";
 import FineTable from "../components/fines/FineTable";
 
-import { getFines, payFine } from "../services/fineService";
+import { extractErrorMessage } from "../api/axios";
+import {
+  getFines,
+  getV1Fines,
+  recordFinePayment,
+  waiveFine,
+  downloadPaymentReceiptPdf,
+} from "../services/fineService";
+
+function normalizeFine(item) {
+  const assessed =
+    item.assessed_paise !== undefined
+      ? Number(item.assessed_paise) / 100
+      : Number(item.fine || 0);
+  const paid =
+    item.paid_paise !== undefined
+      ? Number(item.paid_paise) / 100
+      : item.fine_paid
+      ? assessed
+      : 0;
+  const waived =
+    item.waived_paise !== undefined
+      ? Number(item.waived_paise) / 100
+      : String(item.status || "").toUpperCase() === "WAIVED"
+      ? assessed
+      : 0;
+  const balance = Math.max(0, assessed - paid - waived);
+  const statusUpper = String(
+    item.status || (item.fine_paid ? "PAID" : "PENDING")
+  ).toUpperCase();
+  const isSettled =
+    statusUpper === "PAID" ||
+    statusUpper === "WAIVED" ||
+    Boolean(item.fine_paid) ||
+    (assessed > 0 && balance <= 0);
+
+  return {
+    ...item,
+    fine: assessed,
+    paid_amount: paid,
+    waived_amount: waived,
+    balance,
+    status: statusUpper,
+    fine_paid: isSettled,
+  };
+}
 
 function Fines() {
   const [fines, setFines] = useState([]);
   const [search, setSearch] = useState("");
+  const [paymentMap, setPaymentMap] = useState({});
 
   const loadFines = async () => {
     try {
-      const data = await getFines();
-      setFines(data);
-    } catch (err) {
-      console.error(err);
+      const data = await getV1Fines();
+      const rows = Array.isArray(data) ? data : data?.items ?? [];
+      setFines(rows.map(normalizeFine));
+    } catch {
+      try {
+        const legacy = await getFines();
+        const rows = Array.isArray(legacy) ? legacy : [];
+        setFines(rows.map(normalizeFine));
+      } catch (err) {
+        console.error(err);
+      }
     }
   };
 
@@ -27,9 +79,17 @@ function Fines() {
 
     const fetchFines = async () => {
       try {
-        const data = await getFines();
+        let rows = [];
+        try {
+          const data = await getV1Fines();
+          rows = Array.isArray(data) ? data : data?.items ?? [];
+        } catch {
+          const legacy = await getFines();
+          rows = Array.isArray(legacy) ? legacy : [];
+        }
+
         if (!ignore) {
-          setFines(data);
+          setFines(rows.map(normalizeFine));
         }
       } catch (err) {
         console.error(err);
@@ -43,13 +103,58 @@ function Fines() {
     };
   }, []);
 
-  const handlePay = async (id) => {
+  const handlePay = async (fine, method = "CASH") => {
     try {
-      await payFine(id);
+      const result = await recordFinePayment({
+        fine_ids: [fine.id],
+        method,
+      });
+
+      const paymentObj = result?.payment || result;
+      const paymentId = paymentObj?.id || result?.payment_id;
+      const receiptNo = paymentObj?.receipt_no || result?.receipt_no;
+
+      if (paymentId) {
+        setPaymentMap((prev) => ({
+          ...prev,
+          [fine.id]: { paymentId, receiptNo },
+        }));
+      }
+
+      const swalResult = await Swal.fire({
+        icon: "success",
+        title: "Payment Recorded",
+        text: receiptNo
+          ? `Receipt ${receiptNo} issued via ${method}.`
+          : `Payment recorded via ${method}.`,
+        showCancelButton: Boolean(paymentId),
+        confirmButtonText: paymentId ? "Download Receipt PDF" : "OK",
+        cancelButtonText: "Close",
+        confirmButtonColor: "#1D4ED8",
+      });
+
+      if (swalResult.isConfirmed && paymentId) {
+        await downloadPaymentReceiptPdf(paymentId, receiptNo);
+      }
+
+      loadFines();
+    } catch (err) {
+      console.error(err);
+      Swal.fire({
+        icon: "error",
+        title: "Unable to Record Payment",
+        text: extractErrorMessage(err, "Payment request failed."),
+      });
+    }
+  };
+
+  const handleWaive = async (fine, reason) => {
+    try {
+      await waiveFine(fine.id, reason);
 
       await Swal.fire({
         icon: "success",
-        title: "Payment Recorded",
+        title: "Fine Waived",
         timer: 1500,
         showConfirmButton: false,
       });
@@ -57,10 +162,25 @@ function Fines() {
       loadFines();
     } catch (err) {
       console.error(err);
-
       Swal.fire({
         icon: "error",
-        title: "Unable to record payment",
+        title: "Waiver Rejected",
+        text: extractErrorMessage(
+          err,
+          "Unable to waive fine (check role approval limit)."
+        ),
+      });
+    }
+  };
+
+  const handleDownloadReceipt = async (paymentId, receiptNo) => {
+    try {
+      await downloadPaymentReceiptPdf(paymentId, receiptNo);
+    } catch (err) {
+      Swal.fire({
+        icon: "error",
+        title: "Receipt Unavailable",
+        text: extractErrorMessage(err, "Unable to download receipt PDF."),
       });
     }
   };
@@ -70,7 +190,8 @@ function Fines() {
 
     return (
       (fine.title || "").toLowerCase().includes(keyword) ||
-      (fine.full_name || "").toLowerCase().includes(keyword)
+      (fine.full_name || "").toLowerCase().includes(keyword) ||
+      (fine.fine_type || "").toLowerCase().includes(keyword)
     );
   });
 
@@ -82,7 +203,7 @@ function Fines() {
             Fine Ledger
           </h1>
           <p className="text-[13px] text-[var(--text-secondary)] mt-1">
-            Overdue penalty assessments, collection status, and payment receipts
+            Overdue penalty assessments, waivers, payments, and official PDF receipts
           </p>
         </div>
 
@@ -94,7 +215,7 @@ function Fines() {
           />
           <input
             type="text"
-            placeholder="Search by book or member..."
+            placeholder="Search by book, member, or type..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="h-9 w-full pl-9 pr-3 rounded-[4px] bg-[var(--bg-surface)] border border-[var(--border-strong)] text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB]"
@@ -104,7 +225,13 @@ function Fines() {
 
       <FineStats fines={filteredFines} />
 
-      <FineTable fines={filteredFines} onPay={handlePay} />
+      <FineTable
+        fines={filteredFines}
+        onPay={handlePay}
+        onWaive={handleWaive}
+        onDownloadReceipt={handleDownloadReceipt}
+        paymentMap={paymentMap}
+      />
     </MainLayout>
   );
 }

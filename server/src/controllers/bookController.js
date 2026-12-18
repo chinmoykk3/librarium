@@ -1,6 +1,12 @@
 const fs = require("fs");
 const db = require("../config/db");
 const activityService = require("../services/activityService");
+const { recordAudit } = require("../services/auditService");
+const isbnUtil = require("../utils/isbn");
+const {
+  generateUlid,
+  generateUniqueBarcode,
+} = require("../modules/catalog/catalog.service");
 const { AppError } = require("../middleware/errorHandler");
 
 const removeUploadedFile = (file) => {
@@ -34,6 +40,23 @@ const parseOptionalPublishedYear = (value) => {
   return year;
 };
 
+const deriveIsbnFields = (rawIsbn) => {
+  if (!rawIsbn) return { isbn: null, isbn_10: null, isbn_13: null };
+  try {
+    const res = isbnUtil.validateIsbn(rawIsbn);
+    if (res?.valid) {
+      return {
+        isbn: res.isbn13 || res.isbn10 || res.normalized || rawIsbn,
+        isbn_10: res.isbn10 || null,
+        isbn_13: res.isbn13 || null,
+      };
+    }
+  } catch {
+    // Preserve raw ISBN string for legacy compatibility if non-standard
+  }
+  return { isbn: rawIsbn, isbn_10: null, isbn_13: null };
+};
+
 const validateBookPayload = (
   body,
   { requireAvailable = false, fallbackAvailable = null } = {},
@@ -55,12 +78,14 @@ const validateBookPayload = (
       ? String(body.category).trim()
       : null;
 
-  const isbn =
+  const rawIsbn =
     body.isbn !== undefined &&
     body.isbn !== null &&
     String(body.isbn).trim() !== ""
       ? String(body.isbn).trim()
       : null;
+
+  const { isbn, isbn_10, isbn_13 } = deriveIsbnFields(rawIsbn);
 
   const quantity = parseNonNegativeInt(body.quantity, "Quantity");
 
@@ -91,6 +116,8 @@ const validateBookPayload = (
     author,
     category,
     isbn,
+    isbn_10,
+    isbn_13,
     quantity,
     available,
     published_year,
@@ -104,7 +131,7 @@ exports.getBooks = async (req, res) => {
   try {
     const [books] = await db.query("SELECT * FROM books ORDER BY id DESC");
 
-    res.json(books);
+    res.json(books.filter((b) => !b.deleted_at));
   } catch (err) {
     console.error(err);
 
@@ -123,7 +150,7 @@ exports.getBook = async (req, res) => {
 
     const [book] = await db.query("SELECT * FROM books WHERE id=?", [id]);
 
-    if (book.length === 0) {
+    if (book.length === 0 || book[0].deleted_at) {
       return res.status(404).json({
         message: "Book not found",
       });
@@ -149,39 +176,103 @@ exports.addBook = async (req, res) => {
       author,
       category,
       isbn,
+      isbn_10,
+      isbn_13,
       quantity,
       available,
       published_year,
     } = validateBookPayload(req.body);
 
     const image = req.file ? req.file.filename : null;
+    const publicId = generateUlid();
+    const branchId = req.body?.branch_id ? Number(req.body.branch_id) : 1;
 
-    const [result] = await db.query(
-      `
-      INSERT INTO books
-      (
-        title,
-        author,
-        category,
-        isbn,
-        quantity,
-        available,
-        published_year,
-        image
-      )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-      `,
-      [
-        title,
-        author,
-        category,
-        isbn,
-        quantity,
-        available,
-        published_year,
-        image,
-      ],
-    );
+    const created = await db.withTransaction(async (conn) => {
+      const [result] = await conn.query(
+        `
+        INSERT INTO books
+        (
+          public_id,
+          title,
+          author,
+          category,
+          isbn,
+          isbn_10,
+          isbn_13,
+          quantity,
+          available,
+          published_year,
+          image
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `,
+        [
+          publicId,
+          title,
+          author,
+          category,
+          isbn,
+          isbn_10,
+          isbn_13,
+          quantity,
+          available,
+          published_year,
+          image,
+        ],
+      );
+
+      const bookId = result?.insertId;
+
+      if (bookId && quantity > 0) {
+        for (let i = 1; i <= quantity; i += 1) {
+          const status = i <= available ? "AVAILABLE" : "ISSUED";
+          const barcode = await generateUniqueBarcode(conn, bookId, i);
+          await conn.query(
+            `
+            INSERT INTO book_copies (
+              book_id,
+              branch_id,
+              barcode,
+              condition_grade,
+              status
+            ) VALUES (?, ?, ?, 'GOOD', ?)
+            `,
+            [bookId, branchId, barcode, status],
+          );
+        }
+      }
+
+      try {
+        await recordAudit(
+          {
+            actorUserId: req.user?.id ?? null,
+            actorRole: req.user?.role ?? null,
+            action: "BOOK_CREATED",
+            entityType: "books",
+            entityId: String(bookId),
+            after: {
+              id: bookId,
+              public_id: publicId,
+              title,
+              author,
+              category,
+              isbn,
+              quantity,
+              available,
+              published_year,
+              image,
+            },
+            ipAddress: req.ip ?? null,
+            requestId: req.id ?? null,
+          },
+          conn,
+        );
+      } catch (auditErr) {
+        console.error(auditErr);
+      }
+
+      return { id: bookId, public_id: publicId };
+    });
 
     try {
       await activityService.addActivity({
@@ -195,7 +286,8 @@ exports.addBook = async (req, res) => {
 
     res.status(201).json({
       message: "Book Added Successfully",
-      id: result?.insertId,
+      id: created.id,
+      public_id: created.public_id,
     });
   } catch (err) {
     removeUploadedFile(req.file);
@@ -226,11 +318,11 @@ exports.updateBook = async (req, res) => {
     const { id } = req.params;
 
     const [existingRows] = await db.query(
-      "SELECT id, available, image FROM books WHERE id=?",
+      "SELECT * FROM books WHERE id=?",
       [id],
     );
 
-    if (existingRows.length === 0) {
+    if (existingRows.length === 0 || existingRows[0].deleted_at) {
       removeUploadedFile(req.file);
       return res.status(404).json({
         message: "Book not found",
@@ -243,6 +335,8 @@ exports.updateBook = async (req, res) => {
       author,
       category,
       isbn,
+      isbn_10,
+      isbn_13,
       quantity,
       available,
       published_year,
@@ -259,6 +353,8 @@ exports.updateBook = async (req, res) => {
         author=?,
         category=?,
         isbn=?,
+        isbn_10=?,
+        isbn_13=?,
         quantity=?,
         available=?,
         published_year=?,
@@ -270,6 +366,8 @@ exports.updateBook = async (req, res) => {
           author,
           category,
           isbn,
+          isbn_10,
+          isbn_13,
           quantity,
           available,
           published_year,
@@ -285,6 +383,8 @@ exports.updateBook = async (req, res) => {
         author=?,
         category=?,
         isbn=?,
+        isbn_10=?,
+        isbn_13=?,
         quantity=?,
         available=?,
         published_year=?
@@ -295,12 +395,39 @@ exports.updateBook = async (req, res) => {
           author,
           category,
           isbn,
+          isbn_10,
+          isbn_13,
           quantity,
           available,
           published_year,
           id,
         ],
       );
+    }
+
+    try {
+      await recordAudit({
+        actorUserId: req.user?.id ?? null,
+        actorRole: req.user?.role ?? null,
+        action: "BOOK_UPDATED",
+        entityType: "books",
+        entityId: String(id),
+        before: existing,
+        after: {
+          id: Number(id),
+          title,
+          author,
+          category,
+          isbn,
+          quantity,
+          available,
+          published_year,
+        },
+        ipAddress: req.ip ?? null,
+        requestId: req.id ?? null,
+      });
+    } catch (auditErr) {
+      console.error(auditErr);
     }
 
     try {
@@ -344,7 +471,6 @@ exports.deleteBook = async (req, res) => {
   try {
     const { id } = req.params;
 
-    // Get book title before deleting
     const [[book]] = await db.query("SELECT id, title FROM books WHERE id=?", [
       id,
     ]);
@@ -355,7 +481,6 @@ exports.deleteBook = async (req, res) => {
       });
     }
 
-    // Check borrowing history
     const [[borrow]] = await db.query(
       "SELECT COUNT(*) AS total FROM borrowings WHERE book_id=?",
       [id],
@@ -368,6 +493,22 @@ exports.deleteBook = async (req, res) => {
     }
 
     await db.query("DELETE FROM books WHERE id=?", [id]);
+
+    try {
+      await recordAudit({
+        actorUserId: req.user?.id ?? null,
+        actorRole: req.user?.role ?? null,
+        action: "BOOK_DELETED",
+        entityType: "books",
+        entityId: String(id),
+        before: book,
+        after: { deleted: true },
+        ipAddress: req.ip ?? null,
+        requestId: req.id ?? null,
+      });
+    } catch (auditErr) {
+      console.error(auditErr);
+    }
 
     try {
       await activityService.addActivity({

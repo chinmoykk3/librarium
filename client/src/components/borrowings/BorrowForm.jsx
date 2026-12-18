@@ -1,7 +1,15 @@
 import { useEffect, useState } from "react";
 import Select from "react-select";
-import { getBooks, getMembers, issueBook } from "../../services/borrowService";
+import { TbBarcode, TbSearch } from "react-icons/tb";
 import { toast } from "react-toastify";
+
+import { extractErrorMessage } from "../../api/axios";
+import { getCopyByBarcode } from "../../services/bookService";
+import {
+  getBooks,
+  getMembers,
+  issueBookV1,
+} from "../../services/borrowService";
 
 const selectStyles = {
   control: (base, state) => ({
@@ -85,10 +93,15 @@ const selectStyles = {
 function BorrowForm({ onSuccess }) {
   const [books, setBooks] = useState([]);
   const [members, setMembers] = useState([]);
+  const [submitting, setSubmitting] = useState(false);
+
+  const [copyLookup, setCopyLookup] = useState(null);
+  const [lookingUp, setLookingUp] = useState(false);
 
   const [form, setForm] = useState({
     member_id: "",
     book_id: "",
+    copy_barcode: "",
   });
 
   useEffect(() => {
@@ -96,12 +109,20 @@ function BorrowForm({ onSuccess }) {
 
     const loadData = async () => {
       try {
-        const booksRes = await getBooks();
-        const membersRes = await getMembers();
+        const [booksRes, membersRes] = await Promise.all([
+          getBooks(),
+          getMembers(),
+        ]);
 
         if (!ignore) {
-          setBooks(booksRes.data.filter((book) => Number(book.available) > 0));
-          setMembers(membersRes.data);
+          const bookRows = booksRes.data?.data ?? booksRes.data ?? [];
+          const memberRows = membersRes.data?.data ?? membersRes.data ?? [];
+          setBooks(
+            Array.isArray(bookRows)
+              ? bookRows.filter((book) => Number(book.available) > 0)
+              : []
+          );
+          setMembers(Array.isArray(memberRows) ? memberRows : []);
         }
       } catch (err) {
         console.error(err);
@@ -117,9 +138,13 @@ function BorrowForm({ onSuccess }) {
 
   const memberOptions = members.map((member) => ({
     value: member.id,
-    label: member.email
-      ? `${member.full_name} (${member.email})`
-      : member.full_name,
+    label: [
+      member.member_code ? `[${member.member_code}]` : null,
+      member.full_name,
+      member.email ? `(${member.email})` : null,
+    ]
+      .filter(Boolean)
+      .join(" "),
   }));
 
   const bookOptions = books.map((book) => ({
@@ -127,21 +152,58 @@ function BorrowForm({ onSuccess }) {
     label: `${book.title} — ${book.available} avail.${book.isbn ? ` · ${book.isbn}` : ""}`,
   }));
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-
-    if (!form.member_id || !form.book_id) {
-      toast.error("Please select both a member and an available book");
+  const handleBarcodeLookup = async () => {
+    const code = form.copy_barcode.trim();
+    if (!code) {
+      toast.error("Enter a copy barcode to look up");
       return;
     }
 
     try {
-      await issueBook(form);
+      setLookingUp(true);
+      const result = await getCopyByBarcode(code);
+      setCopyLookup(result);
+      if (result?.book_id) {
+        setForm((prev) => ({
+          ...prev,
+          book_id: result.book_id,
+        }));
+      }
+    } catch (err) {
+      setCopyLookup(null);
+      toast.error(extractErrorMessage(err, "Barcode not found"));
+    } finally {
+      setLookingUp(false);
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+
+    const trimmedBarcode = form.copy_barcode.trim();
+    if (!form.member_id || (!form.book_id && !trimmedBarcode)) {
+      toast.error(
+        "Select a member and either scan a copy barcode or choose a book"
+      );
+      return;
+    }
+
+    try {
+      setSubmitting(true);
+      const payload = {
+        member_id: form.member_id,
+      };
+      if (form.book_id) payload.book_id = form.book_id;
+      if (trimmedBarcode) payload.copy_barcode = trimmedBarcode;
+
+      await issueBookV1(payload);
       toast.success("Book Issued Successfully");
       onSuccess();
     } catch (err) {
       console.error(err);
-      toast.error("Unable to issue book");
+      toast.error(extractErrorMessage(err, "Unable to issue book"));
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -160,15 +222,73 @@ function BorrowForm({ onSuccess }) {
               member_id: selected ? selected.value : "",
             }))
           }
-          placeholder="Search and select member..."
+          placeholder="Search member by name, code, or email..."
           isClearable
           styles={selectStyles}
         />
       </div>
 
       <div>
+        <label
+          htmlFor="borrow-copy-barcode"
+          className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1.5"
+        >
+          Copy Barcode (Optional — Scan or Enter)
+        </label>
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1">
+            <TbBarcode
+              size={16}
+              strokeWidth={1.6}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none"
+            />
+            <input
+              id="borrow-copy-barcode"
+              type="text"
+              value={form.copy_barcode}
+              onChange={(e) => {
+                setCopyLookup(null);
+                setForm((prev) => ({
+                  ...prev,
+                  copy_barcode: e.target.value,
+                }));
+              }}
+              placeholder="e.g. ACC-1-1"
+              className="h-9 w-full pl-9 pr-3 rounded-[4px] bg-[var(--bg-elevated)] border border-[var(--border-strong)] font-mono text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB]"
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={handleBarcodeLookup}
+            disabled={lookingUp}
+            className="h-9 px-3 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-subtle)] text-[12px] font-medium text-[var(--text-primary)] inline-flex items-center gap-1.5 transition-colors disabled:opacity-60 cursor-pointer"
+          >
+            <TbSearch size={15} strokeWidth={1.6} />
+            <span>{lookingUp ? "Checking..." : "Lookup"}</span>
+          </button>
+        </div>
+
+        {copyLookup && (
+          <div className="mt-2 rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-2 flex items-center justify-between gap-2 text-[12px]">
+            <div className="min-w-0">
+              <p className="font-medium text-[var(--text-primary)] truncate">
+                {copyLookup.title || copyLookup.book_title || "Matched Copy"}
+              </p>
+              <p className="font-mono text-[11px] text-[var(--text-muted)]">
+                {copyLookup.barcode} · {copyLookup.shelf_location || "Main Stack"}
+              </p>
+            </div>
+            <span className="rounded-[2px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-primary)] shrink-0">
+              {copyLookup.status || "AVAILABLE"}
+            </span>
+          </div>
+        )}
+      </div>
+
+      <div>
         <label className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1.5">
-          Available Book
+          Available Book {form.copy_barcode.trim() ? "(Auto-resolved by barcode if omitted)" : ""}
         </label>
         <Select
           options={bookOptions}
@@ -188,9 +308,10 @@ function BorrowForm({ onSuccess }) {
       <div className="pt-2 border-t border-[var(--border-hairline)] flex justify-end">
         <button
           type="submit"
-          className="h-9 px-5 rounded-[4px] bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] text-white text-[13px] font-medium transition-colors"
+          disabled={submitting}
+          className="h-9 px-5 rounded-[4px] bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] text-white text-[13px] font-medium transition-colors disabled:opacity-60 cursor-pointer"
         >
-          Issue Book
+          {submitting ? "Issuing..." : "Issue Book"}
         </button>
       </div>
     </form>

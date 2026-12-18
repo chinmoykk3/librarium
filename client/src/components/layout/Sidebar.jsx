@@ -10,6 +10,8 @@ import {
   TbUser,
   TbLogout,
   TbX,
+  TbClipboardList,
+  TbChecklist,
 } from "react-icons/tb";
 
 import LibrariumLogo from "./LibrariumLogo";
@@ -21,6 +23,8 @@ const operationsNav = [
   { name: "Members", path: "/members", icon: TbUsers },
   { name: "Borrowings", path: "/borrowings", icon: TbArrowsExchange },
   { name: "Fines", path: "/fines", icon: TbCurrencyRupee },
+  { name: "Acquisitions", path: "/acquisitions", icon: TbClipboardList },
+  { name: "Audits", path: "/audits", icon: TbChecklist },
   { name: "Reports", path: "/reports", icon: TbReportAnalytics },
 ];
 

@@ -1,4 +1,4 @@
-import api from "../api/axios";
+import api, { v1Api, unwrapData } from "../api/axios";
 
 // Get activities
 export const getActivities = async () => {
@@ -17,3 +17,14 @@ export const clearActivities = async () => {
   const res = await api.delete("/activity");
   return res.data;
 };
+
+// Phase 1: Immutable Audit Logs
+export const getAuditLogs = async (params = {}) => {
+  const res = await v1Api.get("/audit-logs", { params });
+  return {
+    items: res.data?.data ?? res.data ?? [],
+    meta: res.data?.meta ?? null,
+  };
+};
+
+export const unwrapAuditLog = unwrapData;
