@@ -1671,6 +1671,164 @@ async function generateMemberCardPdf(identifier, options = {}) {
   };
 }
 
+/**
+ * Generates an A4 printable sheet of active patron ID cards (2 columns x 3 rows per page)
+ * with scannable Code-128B barcodes.
+ */
+async function generateBatchCardsPdf(payload = {}) {
+  const cardIds = Array.isArray(payload.card_ids)
+    ? payload.card_ids.map(Number).filter((n) => Number.isInteger(n) && n > 0)
+    : [];
+  const memberIds = Array.isArray(payload.member_ids)
+    ? payload.member_ids.map(Number).filter((n) => Number.isInteger(n) && n > 0)
+    : [];
+
+  let querySql = `
+    SELECT
+      mc.id AS card_id,
+      mc.card_number,
+      mc.barcode_value,
+      mc.status AS card_status,
+      mc.issued_at,
+      mc.expires_at,
+      m.id AS member_id,
+      m.member_code,
+      m.full_name,
+      m.department,
+      m.membership_type,
+      mt.name AS tier_name,
+      br.code AS branch_code
+    FROM member_cards mc
+    JOIN members m ON m.id = mc.member_id
+    LEFT JOIN membership_tiers mt ON mt.id = m.tier_id
+    LEFT JOIN branches br ON br.id = m.home_branch_id
+    WHERE m.deleted_at IS NULL
+  `;
+  const params = [];
+
+  if (cardIds.length > 0) {
+    querySql += ` AND mc.id IN (${cardIds.map(() => "?").join(", ")})`;
+    params.push(...cardIds);
+  } else if (memberIds.length > 0) {
+    querySql += ` AND mc.status = 'ACTIVE' AND mc.member_id IN (${memberIds.map(() => "?").join(", ")})`;
+    params.push(...memberIds);
+  } else {
+    querySql += " AND mc.status = 'ACTIVE'";
+  }
+
+  querySql += " ORDER BY mc.id DESC LIMIT 60";
+
+  const [rows] = await db.query(querySql, params);
+  if (rows.length === 0) {
+    throw new AppError("No active member ID cards found to print", 404, {
+      code: "NO_CARDS_FOUND",
+    });
+  }
+
+  const [settingsRows] = await db.query(
+    "SELECT library_name FROM settings LIMIT 1"
+  );
+  const libraryName = settingsRows[0]?.library_name || "Librarium Institutional Library";
+
+  const buffer = await buildPdfBuffer(
+    { size: "A4", margin: 28, info: { Title: "Patron ID Cards Sheet" } },
+    (doc) => {
+      const cardW = 258;
+      const cardH = 164;
+      const gapX = 20;
+      const gapY = 20;
+      const startX = 29;
+      const startY = 36;
+
+      rows.forEach((row, index) => {
+        if (index > 0 && index % 6 === 0) {
+          doc.addPage();
+        }
+        const slot = index % 6;
+        const col = slot % 2;
+        const rIdx = Math.floor(slot / 2);
+        const x = startX + col * (cardW + gapX);
+        const y = startY + rIdx * (cardH + gapY);
+
+        doc
+          .lineWidth(0.8)
+          .strokeColor("#334155")
+          .rect(x, y, cardW, cardH)
+          .stroke();
+
+        doc.rect(x, y, cardW, 24).fill("#0F172A");
+        doc
+          .fillColor("#F8FAFC")
+          .font("Helvetica-Bold")
+          .fontSize(9)
+          .text(`LIBRARIUM · ${libraryName.slice(0, 26)}`, x + 10, y + 8, {
+            width: cardW - 20,
+          });
+
+        doc
+          .fillColor("#0F172A")
+          .font("Helvetica-Bold")
+          .fontSize(11)
+          .text(row.full_name, x + 10, y + 32, { width: cardW - 20 });
+
+        doc
+          .fillColor("#1D4ED8")
+          .font("Courier-Bold")
+          .fontSize(8.5)
+          .text(`${row.member_code || `LIB-${row.member_id}`} · ${row.card_number}`, x + 10, y + 48);
+
+        doc
+          .fillColor("#475569")
+          .font("Helvetica")
+          .fontSize(7.5)
+          .text(
+            `${row.tier_name || row.membership_type || "Standard"} · ${row.branch_code || "MAIN"} · Exp: ${formatDateYmd(row.expires_at)}`,
+            x + 10,
+            y + 64,
+            { width: cardW - 20 }
+          );
+
+        const plateX = x + 10;
+        const plateY = y + 84;
+        const plateW = cardW - 20;
+        const plateH = 56;
+        doc
+          .lineWidth(0.5)
+          .strokeColor("#CBD5E1")
+          .fillColor("#FFFFFF")
+          .rect(plateX, plateY, plateW, plateH)
+          .fillAndStroke();
+
+        const encoded = encodeCode128B(row.barcode_value);
+        const modW = Math.min(1.4, (plateW - 16) / encoded.totalModules);
+        const drawW = encoded.totalModules * modW;
+        const barStartX = plateX + (plateW - drawW) / 2;
+        doc.fillColor("#0F172A");
+        for (const bar of encoded.bars) {
+          doc
+            .rect(barStartX + bar.x * modW, plateY + 6, bar.width * modW, 30)
+            .fill();
+        }
+
+        doc
+          .fillColor("#0F172A")
+          .font("Courier-Bold")
+          .fontSize(8)
+          .text(row.barcode_value, plateX, plateY + 41, {
+            width: plateW,
+            align: "center",
+          });
+      });
+    }
+  );
+
+  return {
+    buffer,
+    filename: `patron-id-cards-sheet-${new Date().toISOString().slice(0, 10)}.pdf`,
+    count: rows.length,
+  };
+}
+
 async function generateClearanceCertificatePdf(identifier, actor = {}) {
   const member = await findMemberByIdentifier(identifier);
   const obligations = await getMemberObligations(member.id);
@@ -2151,6 +2309,7 @@ module.exports = {
   revokeMemberCard,
   scanMemberCard,
   generateMemberCardPdf,
+  generateBatchCardsPdf,
   generateClearanceCertificatePdf,
   bulkImportMembers,
 };

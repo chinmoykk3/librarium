@@ -18,6 +18,8 @@ import Opac from "../pages/Opac";
 import Acquisitions from "../pages/Acquisitions";
 import Audits from "../pages/Audits";
 import IdCards from "../pages/IdCards";
+import Transfers from "../pages/Transfers";
+import Automations from "../pages/Automations";
 
 import PrivateRoute from "./PrivateRoute";
 import AdminRoute from "./AdminRoute";
@@ -119,6 +121,26 @@ function AppRoutes() {
         element={
           <PrivateRoute>
             <Borrowings />
+          </PrivateRoute>
+        }
+      />
+
+      {/* Inter-Branch Transfers */}
+      <Route
+        path="/transfers"
+        element={
+          <PrivateRoute>
+            <Transfers />
+          </PrivateRoute>
+        }
+      />
+
+      {/* Automation & Templates */}
+      <Route
+        path="/automations"
+        element={
+          <PrivateRoute>
+            <Automations />
           </PrivateRoute>
         }
       />

@@ -76,4 +76,23 @@ router.get(
   controller.getPaymentReceiptPdf,
 );
 
+router.post(
+  "/payments/online/order",
+  authenticate,
+  authorize("fines:read", "fines:collect"),
+  controller.createOnlineOrder,
+);
+
+router.post(
+  "/payments/online/test-complete",
+  authenticate,
+  authorize("fines:collect", "Admin"),
+  controller.completeTestOnlineOrder,
+);
+
+router.post(
+  "/webhooks/payments/:provider",
+  controller.handlePaymentWebhook,
+);
+
 module.exports = router;

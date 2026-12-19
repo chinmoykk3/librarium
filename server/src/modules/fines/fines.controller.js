@@ -57,3 +57,46 @@ exports.getPaymentReceiptPdf = async (req, res, next) => {
     return next(err);
   }
 };
+
+exports.createOnlineOrder = async (req, res, next) => {
+  try {
+    const result = await finesService.createOnlinePaymentOrder(
+      req.body,
+      buildActor(req),
+    );
+    return sendSuccess(res, result, 201);
+  } catch (err) {
+    return next(err);
+  }
+};
+
+exports.handlePaymentWebhook = async (req, res, next) => {
+  try {
+    const signature =
+      req.headers["x-librarium-signature"] ||
+      req.headers["x-razorpay-signature"] ||
+      req.headers["stripe-signature"];
+    const rawBody = req.rawBody || Buffer.from(JSON.stringify(req.body || {}));
+    const result = await finesService.processOnlinePaymentWebhook(
+      req.params.provider,
+      req.body,
+      rawBody,
+      signature,
+    );
+    return sendSuccess(res, result, 200);
+  } catch (err) {
+    return next(err);
+  }
+};
+
+exports.completeTestOnlineOrder = async (req, res, next) => {
+  try {
+    const result = await finesService.completeTestOnlineOrder(
+      req.body?.order_id,
+      buildActor(req),
+    );
+    return sendSuccess(res, result, 200);
+  } catch (err) {
+    return next(err);
+  }
+};

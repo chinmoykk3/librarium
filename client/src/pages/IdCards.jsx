@@ -27,6 +27,7 @@ import {
   issueMemberCard,
   revokeMemberCard,
   downloadMemberCardPdf,
+  downloadBatchCardsPdf,
 } from "../services/memberService";
 import { issueBookV1, returnBookV1 } from "../services/borrowService";
 
@@ -728,6 +729,23 @@ function IdCards() {
             >
               <TbRefresh size={15} strokeWidth={1.6} />
               <span>Refresh</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                downloadBatchCardsPdf({
+                  card_ids: cards
+                    .filter((c) => c.status === "ACTIVE")
+                    .map((c) => c.id),
+                }).catch((err) =>
+                  toast.error(extractErrorMessage(err, "Unable to export batch ID sheet"))
+                )
+              }
+              className="h-9 px-3 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-subtle)] text-[13px] font-medium text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <TbDownload size={15} strokeWidth={1.6} />
+              <span>Batch ID Sheet PDF</span>
             </button>
           </div>
 

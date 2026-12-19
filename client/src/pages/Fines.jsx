@@ -13,6 +13,8 @@ import {
   recordFinePayment,
   waiveFine,
   downloadPaymentReceiptPdf,
+  createOnlineOrder,
+  completeTestOnlineOrder,
 } from "../services/fineService";
 
 function normalizeFine(item) {
@@ -185,6 +187,65 @@ function Fines() {
     }
   };
 
+  const handlePayOnline = async (fine, provider = "RAZORPAY") => {
+    try {
+      const order = await createOnlineOrder({
+        fine_ids: [fine.id],
+        provider,
+      });
+
+      const confirm = await Swal.fire({
+        title: `${provider} Online Checkout`,
+        html: `<div style="text-align:left;font-family:monospace;font-size:12px;">
+          <p><strong>Order ID:</strong> ${order.order_id}</p>
+          <p><strong>Amount:</strong> Rs. ${(Number(order.amount_paise || 0) / 100).toFixed(2)}</p>
+          <p><strong>Receipt Ref:</strong> ${order.receipt_no}</p>
+          <p style="margin-top:8px;">Confirm simulated gateway settlement via signed webhook ledger flow?</p>
+        </div>`,
+        icon: "info",
+        showCancelButton: true,
+        confirmButtonText: "Complete Payment",
+        cancelButtonText: "Cancel",
+        confirmButtonColor: "#1D4ED8",
+      });
+
+      if (!confirm.isConfirmed) return;
+
+      const settled = await completeTestOnlineOrder(order.order_id);
+      const paymentId = settled?.payment?.id || order.payment_id;
+      const receiptNo = settled?.payment?.receipt_no || order.receipt_no;
+
+      if (paymentId) {
+        setPaymentMap((prev) => ({
+          ...prev,
+          [fine.id]: { paymentId, receiptNo },
+        }));
+      }
+
+      const afterRes = await Swal.fire({
+        icon: "success",
+        title: "Online Payment Confirmed",
+        text: `Receipt ${receiptNo} settled via ${provider}.`,
+        showCancelButton: Boolean(paymentId),
+        confirmButtonText: paymentId ? "Download Receipt PDF" : "OK",
+        cancelButtonText: "Close",
+        confirmButtonColor: "#1D4ED8",
+      });
+
+      if (afterRes.isConfirmed && paymentId) {
+        await downloadPaymentReceiptPdf(paymentId, receiptNo);
+      }
+
+      loadFines();
+    } catch (err) {
+      Swal.fire({
+        icon: "error",
+        title: "Online Checkout Failed",
+        text: extractErrorMessage(err, "Unable to initiate online fine payment."),
+      });
+    }
+  };
+
   const filteredFines = fines.filter((fine) => {
     const keyword = search.toLowerCase();
 
@@ -228,6 +289,7 @@ function Fines() {
       <FineTable
         fines={filteredFines}
         onPay={handlePay}
+        onPayOnline={handlePayOnline}
         onWaive={handleWaive}
         onDownloadReceipt={handleDownloadReceipt}
         paymentMap={paymentMap}

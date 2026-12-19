@@ -458,6 +458,13 @@ paths:
       responses:
         "200":
           description: "Paginated identity cards registry"
+  /members/cards/labels/pdf:
+    post:
+      tags: ["Members"]
+      summary: "Generate printable A4 batch sheet PDF of active patron ID cards"
+      responses:
+        "200":
+          description: "PDF binary stream"
   /members/scan/{code}:
     get:
       tags: ["Members"]
@@ -539,6 +546,96 @@ paths:
           description: "PDF binary stream"
         "409":
           description: "Member has outstanding loans or unpaid fines"
+  /transfers:
+    get:
+      tags: ["Circulation"]
+      summary: "List paginated inter-branch copy transfers"
+      responses:
+        "200":
+          description: "Paginated transfers"
+    post:
+      tags: ["Circulation"]
+      summary: "Request inter-branch copy transfer"
+      responses:
+        "201":
+          description: "Transfer requested"
+  /transfers/{id}/dispatch:
+    patch:
+      tags: ["Circulation"]
+      summary: "Mark requested copy transfer as DISPATCHED or IN_TRANSIT"
+      responses:
+        "200":
+          description: "Transfer dispatched"
+  /transfers/{id}/receive:
+    patch:
+      tags: ["Circulation"]
+      summary: "Receive transfer at destination branch and promote holds if queued"
+      responses:
+        "200":
+          description: "Transfer received"
+  /transfers/{id}/cancel:
+    patch:
+      tags: ["Circulation"]
+      summary: "Cancel pending transfer and restore copy availability"
+      responses:
+        "200":
+          description: "Transfer cancelled"
+  /payments/online/order:
+    post:
+      tags: ["Fines"]
+      summary: "Create server-calculated online fine payment order (Razorpay / Stripe)"
+      responses:
+        "201":
+          description: "Initiated payment order"
+  /webhooks/payments/{provider}:
+    post:
+      tags: ["Fines"]
+      summary: "HMAC-SHA256 signed idempotent online payment confirmation webhook"
+      security: []
+      responses:
+        "200":
+          description: "Payment settled and allocated"
+  /automation/status:
+    get:
+      tags: ["System"]
+      summary: "Get queue mode (BULLMQ_REDIS or IN_PROCESS), pending counts, and job logs"
+      responses:
+        "200":
+          description: "Automation status"
+  /automation/jobs/{jobName}/run:
+    post:
+      tags: ["System"]
+      summary: "Trigger scheduled automation job (due-reminders, overdue-escalations, hold-expiry-sweep)"
+      responses:
+        "200":
+          description: "Job run summary"
+  /notification-templates:
+    get:
+      tags: ["System"]
+      summary: "List notification templates"
+      responses:
+        "200":
+          description: "Templates list"
+  /notification-templates/{id}:
+    patch:
+      tags: ["System"]
+      summary: "Update notification template subject/body/status"
+      responses:
+        "200":
+          description: "Template updated"
+  /profile/notification-preferences:
+    get:
+      tags: ["Auth"]
+      summary: "Get authenticated user's notification channel preferences"
+      responses:
+        "200":
+          description: "Notification preferences"
+    put:
+      tags: ["Auth"]
+      summary: "Update authenticated user's notification channel preferences"
+      responses:
+        "200":
+          description: "Updated preferences"
   /borrowings:
     get:
       tags: ["Circulation"]

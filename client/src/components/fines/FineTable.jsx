@@ -4,6 +4,7 @@ import {
   TbReceipt,
   TbBan,
   TbFileTypePdf,
+  TbCreditCard,
 } from "react-icons/tb";
 
 const formatINR = (amount) =>
@@ -44,10 +45,35 @@ function FineStatusBadge({ status, isPaid }) {
 function FineTable({
   fines,
   onPay,
+  onPayOnline,
   onWaive,
   onDownloadReceipt,
   paymentMap = {},
 }) {
+  const handleOnlineClick = async (fine) => {
+    const dueAmount =
+      fine.balance !== undefined ? fine.balance : Number(fine.fine || 0);
+
+    const result = await Swal.fire({
+      title: "Select Payment Gateway",
+      text: `Create online checkout order for ${formatINR(dueAmount)}`,
+      input: "select",
+      inputOptions: {
+        RAZORPAY: "Razorpay / UPI",
+        STRIPE: "Stripe Card Checkout",
+      },
+      inputValue: "RAZORPAY",
+      icon: "question",
+      showCancelButton: true,
+      confirmButtonText: "Create Order",
+      confirmButtonColor: "#1D4ED8",
+      cancelButtonColor: "#475569",
+    });
+
+    if (result.isConfirmed && onPayOnline) {
+      onPayOnline(fine, result.value || "RAZORPAY");
+    }
+  };
   const handlePayClick = async (fine) => {
     const dueAmount =
       fine.balance !== undefined ? fine.balance : Number(fine.fine || 0);
@@ -194,6 +220,17 @@ function FineTable({
                             <TbReceipt size={15} strokeWidth={1.6} />
                             <span>Record Payment</span>
                           </button>
+
+                          {onPayOnline && (
+                            <button
+                              type="button"
+                              onClick={() => handleOnlineClick(fine)}
+                              className="h-8 px-2.5 rounded-[4px] border border-[#1D4ED8]/40 dark:border-[#2563EB]/50 bg-[#1D4ED8]/10 hover:bg-[#1D4ED8]/20 text-[#1D4ED8] dark:text-[#60A5FA] text-[12px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer"
+                            >
+                              <TbCreditCard size={14} strokeWidth={1.6} />
+                              <span>Pay Online</span>
+                            </button>
+                          )}
 
                           {onWaive && (
                             <button

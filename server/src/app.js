@@ -141,7 +141,14 @@ function createApp(options = {}) {
   app.use(requestIdMiddleware);
   app.use(requestLoggerMiddleware);
 
-  app.use(express.json({ limit: "1mb" }));
+  app.use(
+    express.json({
+      limit: "1mb",
+      verify: (req, _res, buf) => {
+        req.rawBody = buf;
+      },
+    })
+  );
   app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 
   const authLimiter = rateLimit({
@@ -214,6 +221,8 @@ function createApp(options = {}) {
   mountOptionalRouter(app, "/api/v1", "./modules/fines/fines.routes");
   mountOptionalRouter(app, "/api/v1/reports", "./modules/reports/reports.routes");
   mountOptionalRouter(app, "/api/v1", "./modules/engagement/engagement.routes");
+  mountOptionalRouter(app, "/api/v1", "./modules/transfers/transfers.routes");
+  mountOptionalRouter(app, "/api/v1", "./modules/automation/automation.routes");
 
   app.use(notFoundHandler);
   app.use(errorHandler);

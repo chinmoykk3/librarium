@@ -447,6 +447,15 @@ async function applyPhase1SchemaEvolution(conn, dbName) {
     "idx_notifications_user_read",
     "KEY `idx_notifications_user_read` (`user_id`, `is_read`, `created_at`)",
   );
+
+  // 6. payments (Phase 2 online order fine allocation metadata)
+  await ensureColumn(
+    conn,
+    dbName,
+    "payments",
+    "order_fine_ids_json",
+    "JSON NULL",
+  );
 }
 
 function resolveTierCode(membershipType) {

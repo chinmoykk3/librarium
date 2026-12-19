@@ -1,3 +1,4 @@
+const crypto = require("crypto");
 const PDFDocument = require("pdfkit");
 const db = require("../../config/db");
 const { AppError } = require("../../middleware/errorHandler");
@@ -836,3 +837,414 @@ exports.generateReceiptPdf = async (paymentId) => {
     payment,
   };
 };
+
+// ==========================================
+// Online Payment Orders & Signed Webhooks
+// ==========================================
+
+function getWebhookSecret() {
+  if (process.env.PAYMENT_WEBHOOK_SECRET && process.env.PAYMENT_WEBHOOK_SECRET.trim()) {
+    return process.env.PAYMENT_WEBHOOK_SECRET.trim();
+  }
+  if (process.env.NODE_ENV === "production") {
+    throw new AppError("PAYMENT_WEBHOOK_SECRET is not configured", 500, {
+      code: "WEBHOOK_SECRET_MISSING",
+    });
+  }
+  return "librarium_dev_webhook_secret";
+}
+
+function computeWebhookSignature(rawPayload, secret = getWebhookSecret()) {
+  const buf = Buffer.isBuffer(rawPayload)
+    ? rawPayload
+    : Buffer.from(typeof rawPayload === "string" ? rawPayload : JSON.stringify(rawPayload || {}));
+  return crypto.createHmac("sha256", secret).update(buf).digest("hex");
+}
+
+function verifyWebhookSignature(rawBody, signatureHeader) {
+  if (!signatureHeader || typeof signatureHeader !== "string") {
+    throw new AppError("Missing payment webhook signature header", 401, {
+      code: "MISSING_WEBHOOK_SIGNATURE",
+    });
+  }
+  const secret = getWebhookSecret();
+  const expected = computeWebhookSignature(rawBody, secret);
+  const provided = signatureHeader.trim().replace(/^sha256=/i, "");
+
+  const expectedBuf = Buffer.from(expected, "utf8");
+  const providedBuf = Buffer.from(provided, "utf8");
+  if (
+    expectedBuf.length !== providedBuf.length ||
+    !crypto.timingSafeEqual(expectedBuf, providedBuf)
+  ) {
+    throw new AppError("Invalid payment webhook signature", 401, {
+      code: "INVALID_WEBHOOK_SIGNATURE",
+    });
+  }
+}
+
+async function settleOnlineOrderInTx(conn, paymentRow, gatewayPaymentId, actor = {}) {
+  let fineIds = [];
+  try {
+    const raw = paymentRow.order_fine_ids_json;
+    const parsed = Array.isArray(raw) ? raw : typeof raw === "string" ? JSON.parse(raw) : [];
+    fineIds = parsed.map(Number).filter((n) => Number.isInteger(n) && n > 0);
+  } catch {
+    fineIds = [];
+  }
+
+  if (fineIds.length === 0) {
+    throw new AppError("Online payment order has no fine allocations", 400, {
+      code: "MISSING_ORDER_FINES",
+    });
+  }
+
+  const placeholders = fineIds.map(() => "?").join(", ");
+  const [fineRows] = await conn.query(
+    `
+    SELECT *
+    FROM fines
+    WHERE id IN (${placeholders})
+    ORDER BY id ASC
+    FOR UPDATE
+    `,
+    fineIds
+  );
+
+  let unallocated = Number(paymentRow.amount_paise);
+  const allocations = [];
+  const touchedBorrowingIds = new Set();
+
+  for (const fine of fineRows) {
+    if (unallocated <= 0) break;
+    const remaining = Math.max(
+      0,
+      Number(fine.assessed_paise) - Number(fine.paid_paise) - Number(fine.waived_paise)
+    );
+    if (remaining <= 0) continue;
+
+    const alloc = Math.min(remaining, unallocated);
+    unallocated -= alloc;
+
+    const newPaid = Number(fine.paid_paise) + alloc;
+    const newRemaining = Number(fine.assessed_paise) - newPaid - Number(fine.waived_paise);
+    const newStatus = newRemaining === 0 ? "PAID" : "PARTIAL";
+
+    await conn.query(
+      `
+      INSERT INTO payment_allocations (payment_id, fine_id, allocated_paise)
+      VALUES (?, ?, ?)
+      `,
+      [paymentRow.id, fine.id, alloc]
+    );
+
+    await conn.query(
+      `
+      UPDATE fines
+      SET paid_paise = ?, status = ?, finalized_at = COALESCE(finalized_at, NOW())
+      WHERE id = ?
+      `,
+      [newPaid, newStatus, fine.id]
+    );
+
+    if (fine.borrowing_id && newRemaining === 0) {
+      touchedBorrowingIds.add(Number(fine.borrowing_id));
+    }
+
+    allocations.push({
+      payment_id: paymentRow.id,
+      fine_id: fine.id,
+      allocated_paise: alloc,
+    });
+  }
+
+  for (const borrowingId of touchedBorrowingIds) {
+    await syncBorrowingFinePaidFlag(conn, borrowingId);
+  }
+
+  await conn.query(
+    `
+    UPDATE payments
+    SET
+      status = 'SUCCEEDED',
+      gateway_payment_id = ?,
+      paid_at = NOW()
+    WHERE id = ?
+    `,
+    [gatewayPaymentId, paymentRow.id]
+  );
+
+  try {
+    const [[memberRow]] = await conn.query(
+      "SELECT full_name, user_id FROM members WHERE id = ? LIMIT 1",
+      [paymentRow.member_id]
+    );
+    if (memberRow) {
+      await conn.query(
+        `
+        INSERT INTO notifications (user_id, title, message, type)
+        VALUES (?, ?, ?, 'payment')
+        `,
+        [
+          memberRow.user_id ?? null,
+          `Payment Confirmed: ${paymentRow.receipt_no}`,
+          `Received Rs. ${(Number(paymentRow.amount_paise) / 100).toFixed(2)} via ${paymentRow.gateway_name || "ONLINE"} for ${memberRow.full_name}.`,
+        ]
+      );
+    }
+  } catch {
+    // Non-blocking notification insert
+  }
+
+  await writeAudit(conn, actor, {
+    action: "ONLINE_PAYMENT_CONFIRMED",
+    entityType: "payments",
+    entityId: String(paymentRow.id),
+    after: {
+      payment_id: paymentRow.id,
+      receipt_no: paymentRow.receipt_no,
+      gateway_order_id: paymentRow.gateway_order_id,
+      gateway_payment_id: gatewayPaymentId,
+      amount_paise: paymentRow.amount_paise,
+      allocations,
+    },
+  });
+
+  const [[updatedPayment]] = await conn.query(
+    "SELECT * FROM payments WHERE id = ?",
+    [paymentRow.id]
+  );
+
+  return {
+    idempotent: false,
+    payment: updatedPayment,
+    allocations,
+  };
+}
+
+exports.createOnlinePaymentOrder = async ({ fine_ids, provider = "RAZORPAY" } = {}, actor = {}) => {
+  const uniqueFineIds = Array.from(
+    new Set((Array.isArray(fine_ids) ? fine_ids : []).map(Number)),
+  ).filter((id) => Number.isInteger(id) && id > 0);
+
+  if (uniqueFineIds.length === 0) {
+    throw new AppError("At least one valid fine_id is required", 400, {
+      code: "MISSING_FINE_IDS",
+    });
+  }
+
+  const normalizedProvider = String(provider || "RAZORPAY").trim().toUpperCase();
+  if (!["RAZORPAY", "STRIPE"].includes(normalizedProvider)) {
+    throw new AppError("Supported providers are RAZORPAY or STRIPE", 400, {
+      code: "UNSUPPORTED_PROVIDER",
+    });
+  }
+
+  return db.withTransaction(async (conn) => {
+    const placeholders = uniqueFineIds.map(() => "?").join(", ");
+    const [fineRows] = await conn.query(
+      `
+      SELECT f.*, m.user_id AS member_user_id, m.full_name AS member_name
+      FROM fines f
+      JOIN members m ON m.id = f.member_id
+      WHERE f.id IN (${placeholders})
+      FOR UPDATE
+      `,
+      uniqueFineIds
+    );
+
+    if (fineRows.length !== uniqueFineIds.length) {
+      throw new AppError("One or more fine records were not found", 404, {
+        code: "FINE_NOT_FOUND",
+      });
+    }
+
+    const memberIds = new Set(fineRows.map((f) => Number(f.member_id)));
+    if (memberIds.size !== 1) {
+      throw new AppError("All fines in an online order must belong to the same member", 400, {
+        code: "MULTIPLE_MEMBERS",
+      });
+    }
+
+    const memberId = fineRows[0].member_id;
+    const isStaff = ["Admin", "ADMIN", "SUPER_ADMIN", "LIBRARIAN", "ASSISTANT"].includes(
+      String(actor?.role || "")
+    );
+    if (!isStaff && Number(fineRows[0].member_user_id) !== Number(actor?.id)) {
+      throw new AppError("You can only create payment orders for your own fines", 403, {
+        code: "FORBIDDEN",
+      });
+    }
+
+    let totalRemaining = 0;
+    for (const fine of fineRows) {
+      if (fine.status === "PAID" || fine.status === "WAIVED") {
+        throw new AppError(`Fine #${fine.id} is already ${fine.status}`, 409, {
+          code: "FINE_ALREADY_SETTLED",
+        });
+      }
+      const rem = Math.max(
+        0,
+        Number(fine.assessed_paise) - Number(fine.paid_paise) - Number(fine.waived_paise)
+      );
+      totalRemaining += rem;
+    }
+
+    if (totalRemaining <= 0) {
+      throw new AppError("Selected fines have zero remaining balance", 400, {
+        code: "ZERO_BALANCE",
+      });
+    }
+
+    const receiptNo = await generateSequentialReceiptNo(conn);
+    const gatewayOrderId = `ord_${normalizedProvider.toLowerCase()}_${crypto
+      .randomBytes(6)
+      .toString("hex")}`;
+
+    const [insertRes] = await conn.query(
+      `
+      INSERT INTO payments (
+        receipt_no,
+        member_id,
+        amount_paise,
+        currency,
+        method,
+        gateway_name,
+        gateway_order_id,
+        status,
+        collected_by_user_id,
+        order_fine_ids_json,
+        paid_at
+      ) VALUES (?, ?, ?, 'INR', 'ONLINE_GATEWAY', ?, ?, 'INITIATED', ?, ?, NOW())
+      `,
+      [
+        receiptNo,
+        memberId,
+        totalRemaining,
+        normalizedProvider,
+        gatewayOrderId,
+        actor?.id || null,
+        JSON.stringify(uniqueFineIds),
+      ]
+    );
+
+    await writeAudit(conn, actor, {
+      action: "ONLINE_ORDER_CREATED",
+      entityType: "payments",
+      entityId: String(insertRes.insertId),
+      after: {
+        payment_id: insertRes.insertId,
+        receipt_no: receiptNo,
+        gateway_name: normalizedProvider,
+        gateway_order_id: gatewayOrderId,
+        amount_paise: totalRemaining,
+        fine_ids: uniqueFineIds,
+      },
+    });
+
+    return {
+      payment_id: insertRes.insertId,
+      receipt_no: receiptNo,
+      order_id: gatewayOrderId,
+      provider: normalizedProvider,
+      amount_paise: totalRemaining,
+      currency: "INR",
+      status: "INITIATED",
+      fine_ids: uniqueFineIds,
+      test_mode: process.env.NODE_ENV !== "production" && !process.env.RAZORPAY_KEY_ID,
+    };
+  });
+};
+
+exports.processOnlinePaymentWebhook = async (
+  provider,
+  payload = {},
+  rawBody,
+  signatureHeader
+) => {
+  const normalizedProvider = String(provider || "").trim().toUpperCase();
+  if (!["RAZORPAY", "STRIPE"].includes(normalizedProvider)) {
+    throw new AppError(`Unsupported payment provider "${provider}"`, 400, {
+      code: "UNSUPPORTED_PROVIDER",
+    });
+  }
+
+  verifyWebhookSignature(rawBody, signatureHeader);
+
+  const gatewayOrderId =
+    payload.order_id || payload.gateway_order_id || payload.data?.object?.metadata?.order_id;
+  const gatewayPaymentId =
+    payload.payment_id || payload.gateway_payment_id || payload.data?.object?.id;
+
+  if (!gatewayOrderId || !gatewayPaymentId) {
+    throw new AppError("order_id and payment_id are required in webhook payload", 400, {
+      code: "INVALID_WEBHOOK_PAYLOAD",
+    });
+  }
+
+  return db.withTransaction(async (conn) => {
+    const [existingByPayment] = await conn.query(
+      "SELECT * FROM payments WHERE gateway_payment_id = ? LIMIT 1 FOR UPDATE",
+      [String(gatewayPaymentId)]
+    );
+    if (existingByPayment.length > 0 && existingByPayment[0].status === "SUCCEEDED") {
+      return {
+        idempotent: true,
+        payment: existingByPayment[0],
+        allocations: [],
+      };
+    }
+
+    const [[orderRow]] = await conn.query(
+      "SELECT * FROM payments WHERE gateway_order_id = ? LIMIT 1 FOR UPDATE",
+      [String(gatewayOrderId)]
+    );
+    if (!orderRow) {
+      throw new AppError(`Order "${gatewayOrderId}" not found`, 404, {
+        code: "ORDER_NOT_FOUND",
+      });
+    }
+
+    if (orderRow.status === "SUCCEEDED") {
+      return {
+        idempotent: true,
+        payment: orderRow,
+        allocations: [],
+      };
+    }
+
+    return settleOnlineOrderInTx(conn, orderRow, String(gatewayPaymentId), {
+      role: "GATEWAY_WEBHOOK",
+    });
+  });
+};
+
+exports.completeTestOnlineOrder = async (orderId, actor = {}) => {
+  if (process.env.NODE_ENV === "production") {
+    throw new AppError("Test checkout completion is disabled in production", 403, {
+      code: "TEST_MODE_DISABLED",
+    });
+  }
+  if (!orderId || typeof orderId !== "string") {
+    throw new AppError("order_id is required", 400, { code: "VALIDATION_ERROR" });
+  }
+
+  const gatewayPaymentId = `pay_sim_${crypto.randomBytes(6).toString("hex")}`;
+  return db.withTransaction(async (conn) => {
+    const [[orderRow]] = await conn.query(
+      "SELECT * FROM payments WHERE gateway_order_id = ? LIMIT 1 FOR UPDATE",
+      [orderId.trim()]
+    );
+    if (!orderRow) {
+      throw new AppError("Payment order not found", 404, {
+        code: "ORDER_NOT_FOUND",
+      });
+    }
+    if (orderRow.status === "SUCCEEDED") {
+      return { idempotent: true, payment: orderRow, allocations: [] };
+    }
+    return settleOnlineOrderInTx(conn, orderRow, gatewayPaymentId, actor);
+  });
+};
+
+exports.computeWebhookSignature = computeWebhookSignature;

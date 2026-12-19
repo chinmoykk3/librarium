@@ -13,6 +13,8 @@ import {
   TbClipboardList,
   TbChecklist,
   TbIdBadge2,
+  TbTruckDelivery,
+  TbClockPlay,
 } from "react-icons/tb";
 
 import LibrariumLogo from "./LibrariumLogo";
@@ -24,9 +26,11 @@ const operationsNav = [
   { name: "Members", path: "/members", icon: TbUsers },
   { name: "ID Cards", path: "/id-cards", icon: TbIdBadge2 },
   { name: "Borrowings", path: "/borrowings", icon: TbArrowsExchange },
+  { name: "Transfers", path: "/transfers", icon: TbTruckDelivery },
   { name: "Fines", path: "/fines", icon: TbCurrencyRupee },
   { name: "Acquisitions", path: "/acquisitions", icon: TbClipboardList },
   { name: "Audits", path: "/audits", icon: TbChecklist },
+  { name: "Automation", path: "/automations", icon: TbClockPlay },
   { name: "Reports", path: "/reports", icon: TbReportAnalytics },
 ];
 

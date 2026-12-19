@@ -32,6 +32,12 @@ router.get(
   authorize("members:read"),
   membersController.listAllMemberCards
 );
+router.post(
+  "/members/cards/labels/pdf",
+  authenticate,
+  authorize("members:read"),
+  membersController.getBatchCardsPdf
+);
 router.get(
   "/members/scan/:code",
   authenticate,

@@ -200,6 +200,20 @@ exports.scanMemberCard = async (req, res, next) => {
   }
 };
 
+exports.getBatchCardsPdf = async (req, res, next) => {
+  try {
+    const { buffer, filename } = await membersService.generateBatchCardsPdf(
+      req.body
+    );
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+    res.setHeader("Content-Length", buffer.length);
+    return res.send(buffer);
+  } catch (err) {
+    return next(err);
+  }
+};
+
 exports.getMemberClearancePdf = async (req, res, next) => {
   try {
     const result = await membersService.generateClearanceCertificatePdf(

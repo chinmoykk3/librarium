@@ -2,12 +2,17 @@ const { validateEnv } = require("./src/config/env");
 const logger = require("./src/config/logger");
 const db = require("./src/config/db");
 const createApp = require("./src/app");
+const {
+  startInProcessScheduler,
+  stopInProcessScheduler,
+} = require("./src/modules/automation/automation.service");
 
 const config = validateEnv();
 const app = createApp({ corsOrigins: config.corsOrigins });
 
 const server = app.listen(config.PORT, () => {
   logger.info({ port: config.PORT, env: config.NODE_ENV }, "Librarium server listening");
+  startInProcessScheduler();
 });
 
 let shuttingDown = false;
@@ -16,6 +21,7 @@ async function shutdown(signal) {
   if (shuttingDown) return;
   shuttingDown = true;
   logger.info({ signal }, "Graceful shutdown initiated");
+  stopInProcessScheduler();
 
   const forceExitTimer = setTimeout(() => {
     logger.error("Graceful shutdown timed out; forcing exit");

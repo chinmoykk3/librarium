@@ -1,9 +1,13 @@
 import { useEffect, useState } from "react";
 import Swal from "sweetalert2";
-import { TbDeviceFloppy } from "react-icons/tb";
+import { TbDeviceFloppy, TbBell } from "react-icons/tb";
 
 import MainLayout from "../layouts/MainLayout";
 import { getProfile, updateProfile } from "../services/profileService";
+import {
+  getMyNotificationPreferences,
+  updateMyNotificationPreferences,
+} from "../services/phase2Service";
 
 function getMonogram(name) {
   if (!name) return "OP";
@@ -20,6 +24,14 @@ function Profile() {
     role: "",
   });
   const [saving, setSaving] = useState(false);
+  const [prefs, setPrefs] = useState({
+    in_app_enabled: true,
+    email_enabled: true,
+    due_reminders: true,
+    overdue_alerts: true,
+    hold_alerts: true,
+  });
+  const [savingPrefs, setSavingPrefs] = useState(false);
 
   const loadProfile = async () => {
     try {
@@ -42,13 +54,25 @@ function Profile() {
 
     const fetchInitial = async () => {
       try {
-        const data = await getProfile();
+        const [data, prefsData] = await Promise.all([
+          getProfile(),
+          getMyNotificationPreferences().catch(() => null),
+        ]);
         if (active && data) {
           setForm({
             full_name: data.full_name || "",
             email: data.email || "",
             phone: data.phone || "",
             role: data.role || "",
+          });
+        }
+        if (active && prefsData) {
+          setPrefs({
+            in_app_enabled: Boolean(prefsData.in_app_enabled),
+            email_enabled: Boolean(prefsData.email_enabled),
+            due_reminders: Boolean(prefsData.due_reminders),
+            overdue_alerts: Boolean(prefsData.overdue_alerts),
+            hold_alerts: Boolean(prefsData.hold_alerts),
           });
         }
       } catch (err) {
@@ -95,6 +119,25 @@ function Profile() {
       });
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleSavePrefs = async (e) => {
+    e.preventDefault();
+    try {
+      setSavingPrefs(true);
+      await updateMyNotificationPreferences(prefs);
+      Swal.fire({
+        icon: "success",
+        title: "Notification Preferences Saved",
+        timer: 1400,
+        showConfirmButton: false,
+      });
+    } catch (err) {
+      console.error(err);
+      Swal.fire({ icon: "error", title: "Unable to save preferences" });
+    } finally {
+      setSavingPrefs(false);
     }
   };
 
@@ -220,6 +263,62 @@ function Profile() {
             >
               <TbDeviceFloppy size={16} strokeWidth={1.6} />
               <span>{saving ? "Saving..." : "Save Changes"}</span>
+            </button>
+          </div>
+        </form>
+
+        {/* Notification Preferences */}
+        <form
+          onSubmit={handleSavePrefs}
+          className="mt-6 bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[6px] overflow-hidden"
+        >
+          <div className="px-6 py-4 border-b border-[var(--border-hairline)] flex items-center gap-2">
+            <TbBell size={18} strokeWidth={1.6} className="text-[var(--text-secondary)]" />
+            <div>
+              <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
+                Notification Channel Preferences
+              </h2>
+              <p className="text-[12px] text-[var(--text-secondary)]">
+                Configure automated due-date, overdue, and hold pickup alerts.
+              </p>
+            </div>
+          </div>
+
+          <div className="p-6 grid sm:grid-cols-2 gap-3 text-[13px] text-[var(--text-primary)]">
+            {[
+              { key: "in_app_enabled", label: "In-App Console Notifications" },
+              { key: "email_enabled", label: "Email Notifications" },
+              { key: "due_reminders", label: "Due-Date Reminders (T-3 / T-1)" },
+              { key: "overdue_alerts", label: "Overdue Escalation Alerts" },
+              { key: "hold_alerts", label: "Hold Ready & Expiry Alerts" },
+            ].map((item) => (
+              <label
+                key={item.key}
+                className="flex items-center gap-2.5 rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-2.5 cursor-pointer"
+              >
+                <input
+                  type="checkbox"
+                  checked={Boolean(prefs[item.key])}
+                  onChange={(e) =>
+                    setPrefs((prev) => ({
+                      ...prev,
+                      [item.key]: e.target.checked,
+                    }))
+                  }
+                />
+                <span>{item.label}</span>
+              </label>
+            ))}
+          </div>
+
+          <div className="px-6 py-3.5 bg-[var(--bg-elevated)] border-t border-[var(--border-hairline)] flex justify-end">
+            <button
+              type="submit"
+              disabled={savingPrefs}
+              className="h-9 px-4 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-[var(--text-primary)] text-[13px] font-medium inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
+            >
+              <TbDeviceFloppy size={16} strokeWidth={1.6} />
+              <span>{savingPrefs ? "Saving..." : "Save Preferences"}</span>
             </button>
           </div>
         </form>

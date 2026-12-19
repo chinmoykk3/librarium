@@ -93,6 +93,14 @@ export const downloadMemberCardPdf = (id, memberCode, cardId = null) =>
     `Library_ID_Card_${memberCode || id}.pdf`
   );
 
+export const downloadBatchCardsPdf = (payload = {}) =>
+  downloadBlobFromApi(
+    v1Api,
+    "/members/cards/labels/pdf",
+    `Patron_ID_Cards_Sheet_${new Date().toISOString().slice(0, 10)}.pdf`,
+    { method: "post", data: payload }
+  );
+
 export const downloadMemberClearancePdf = (id, memberCode) =>
   downloadBlobFromApi(
     v1Api,

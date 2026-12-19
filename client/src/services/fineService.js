@@ -33,3 +33,13 @@ export const downloadPaymentReceiptPdf = (paymentId, receiptNo) =>
     `/payments/${paymentId}/receipt/pdf`,
     `Receipt_${receiptNo || paymentId}.pdf`
   );
+
+export const createOnlineOrder = async ({ fine_ids, provider = "RAZORPAY" }) => {
+  const res = await v1Api.post("/payments/online/order", { fine_ids, provider });
+  return unwrapData(res);
+};
+
+export const completeTestOnlineOrder = async (order_id) => {
+  const res = await v1Api.post("/payments/online/test-complete", { order_id });
+  return unwrapData(res);
+};
