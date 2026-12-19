@@ -223,6 +223,9 @@ function createApp(options = {}) {
   mountOptionalRouter(app, "/api/v1", "./modules/engagement/engagement.routes");
   mountOptionalRouter(app, "/api/v1", "./modules/transfers/transfers.routes");
   mountOptionalRouter(app, "/api/v1", "./modules/automation/automation.routes");
+  mountOptionalRouter(app, "/api/v1", "./modules/acquisitions/acquisitions.routes");
+  mountOptionalRouter(app, "/api/v1", "./modules/spaces/spaces.routes");
+  mountOptionalRouter(app, "/api/v1", "./modules/digital/digital.routes");
 
   app.use(notFoundHandler);
   app.use(errorHandler);

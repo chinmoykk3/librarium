@@ -20,6 +20,9 @@ import Audits from "../pages/Audits";
 import IdCards from "../pages/IdCards";
 import Transfers from "../pages/Transfers";
 import Automations from "../pages/Automations";
+import Procurement from "../pages/Procurement";
+import Spaces from "../pages/Spaces";
+import Events from "../pages/Events";
 
 import PrivateRoute from "./PrivateRoute";
 import AdminRoute from "./AdminRoute";
@@ -141,6 +144,36 @@ function AppRoutes() {
         element={
           <PrivateRoute>
             <Automations />
+          </PrivateRoute>
+        }
+      />
+
+      {/* Procurement, Vendors, Budgets & Serials */}
+      <Route
+        path="/procurement"
+        element={
+          <PrivateRoute>
+            <Procurement />
+          </PrivateRoute>
+        }
+      />
+
+      {/* Study Spaces & Equipment */}
+      <Route
+        path="/spaces"
+        element={
+          <PrivateRoute>
+            <Spaces />
+          </PrivateRoute>
+        }
+      />
+
+      {/* Events & Reading Lists */}
+      <Route
+        path="/events"
+        element={
+          <PrivateRoute>
+            <Events />
           </PrivateRoute>
         }
       />

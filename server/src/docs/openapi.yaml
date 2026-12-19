@@ -546,6 +546,115 @@ paths:
           description: "PDF binary stream"
         "409":
           description: "Member has outstanding loans or unpaid fines"
+  /vendors:
+    get:
+      tags: ["Engagement"]
+      summary: "List procurement vendors"
+      responses:
+        "200":
+          description: "Vendors list"
+    post:
+      tags: ["Engagement"]
+      summary: "Create vendor"
+      responses:
+        "201":
+          description: "Vendor created"
+  /budgets:
+    get:
+      tags: ["Engagement"]
+      summary: "List department acquisition budgets"
+      responses:
+        "200":
+          description: "Budgets list"
+    post:
+      tags: ["Engagement"]
+      summary: "Create budget fund allocation"
+      responses:
+        "201":
+          description: "Budget created"
+  /purchase-orders:
+    get:
+      tags: ["Engagement"]
+      summary: "List purchase orders with line items"
+      responses:
+        "200":
+          description: "Purchase orders"
+    post:
+      tags: ["Engagement"]
+      summary: "Create purchase order and encumber budget"
+      responses:
+        "201":
+          description: "PO created"
+  /purchase-orders/{id}/receive:
+    post:
+      tags: ["Engagement"]
+      summary: "Receive Goods Receipt Note (GRN), auto-create book_copies barcodes, and update budget spent"
+      responses:
+        "200":
+          description: "GRN received"
+  /serials:
+    get:
+      tags: ["Engagement"]
+      summary: "List periodical & journal subscriptions"
+      responses:
+        "200":
+          description: "Serials list"
+  /spaces:
+    get:
+      tags: ["System"]
+      summary: "List study rooms, reading desks, and media pods"
+      responses:
+        "200":
+          description: "Study spaces"
+  /space-bookings:
+    get:
+      tags: ["System"]
+      summary: "List space reservations"
+      responses:
+        "200":
+          description: "Bookings list"
+    post:
+      tags: ["System"]
+      summary: "Reserve a study room or desk slot with conflict detection"
+      responses:
+        "201":
+          description: "Booking confirmed"
+  /equipment:
+    get:
+      tags: ["System"]
+      summary: "List AV & equipment loaner items"
+      responses:
+        "200":
+          description: "Equipment list"
+  /equipment/{id}/issue:
+    post:
+      tags: ["System"]
+      summary: "Issue equipment item to patron"
+      responses:
+        "201":
+          description: "Loan issued"
+  /assets/{id}/signed-url:
+    get:
+      tags: ["Catalog"]
+      summary: "Generate short-lived HMAC signed access URL for a digital asset"
+      responses:
+        "200":
+          description: "Signed URL payload"
+  /reading-lists:
+    get:
+      tags: ["OPAC"]
+      summary: "List public course reading lists"
+      security: []
+      responses:
+        "200":
+          description: "Reading lists"
+  /events:
+    get:
+      tags: ["Engagement"]
+      summary: "List library events and workshops"
+      responses:
+        "200":
+          description: "Events list"
   /transfers:
     get:
       tags: ["Circulation"]

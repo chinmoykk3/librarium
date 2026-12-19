@@ -8,12 +8,20 @@ import {
   TbCircleCheck,
   TbBarcode,
   TbPlus,
+  TbFileText,
+  TbExternalLink,
+  TbLock,
 } from "react-icons/tb";
 import { toast } from "react-toastify";
 
-import { getUploadUrl } from "../../utils/env";
+import { API_ORIGIN, getUploadUrl } from "../../utils/env";
 import { extractErrorMessage } from "../../api/axios";
 import { addBookCopy, getBookCopies } from "../../services/bookService";
+import {
+  createBookAsset,
+  getBookAssets,
+  getSignedAssetUrl,
+} from "../../services/phase3Service";
 
 function CopyStatusBadge({ status }) {
   const normalized = String(status || "AVAILABLE").toUpperCase();
@@ -51,19 +59,32 @@ function BookDetailsModal({ open, book, onClose, onCopyAdded }) {
     shelf_location: "",
     condition_grade: "GOOD",
   });
+  const [assets, setAssets] = useState([]);
+  const [addingAsset, setAddingAsset] = useState(false);
+  const [openingAssetId, setOpeningAssetId] = useState(null);
+  const [assetForm, setAssetForm] = useState({
+    title: "",
+    format: "PDF",
+    external_url: "",
+  });
 
   useEffect(() => {
     if (!open || !book?.id) return;
     let active = true;
 
-    const loadCopies = async () => {
+    const loadDetails = async () => {
       try {
-        const result = await getBookCopies(book.id);
+        const [copyRows, assetRows] = await Promise.all([
+          getBookCopies(book.id),
+          getBookAssets(book.id).catch(() => []),
+        ]);
         if (!active) return;
-        setCopies(Array.isArray(result) ? result : []);
+        setCopies(Array.isArray(copyRows) ? copyRows : []);
+        setAssets(Array.isArray(assetRows) ? assetRows : []);
       } catch {
         if (active) {
           setCopies([]);
+          setAssets([]);
         }
       } finally {
         if (active) {
@@ -72,11 +93,53 @@ function BookDetailsModal({ open, book, onClose, onCopyAdded }) {
       }
     };
 
-    loadCopies();
+    loadDetails();
     return () => {
       active = false;
     };
   }, [open, book?.id]);
+
+  const handleOpenSignedAsset = async (asset) => {
+    setOpeningAssetId(asset.id);
+    try {
+      const signed = await getSignedAssetUrl(asset.id);
+      const targetUrl = `${API_ORIGIN}${signed.signed_url}?redirect=true`;
+      toast.info(`Signed link active (${signed.expires_in_seconds}s)`);
+      window.open(targetUrl, "_blank", "noopener,noreferrer");
+    } catch (err) {
+      toast.error(extractErrorMessage(err, "Failed to generate signed URL"));
+    } finally {
+      setOpeningAssetId(null);
+    }
+  };
+
+  const handleAddAsset = async (e) => {
+    e.preventDefault();
+    if (!book?.id || !assetForm.title.trim() || !assetForm.external_url.trim()) {
+      toast.error("Asset title and external URL are required");
+      return;
+    }
+
+    setAddingAsset(true);
+    try {
+      const created = await createBookAsset(book.id, {
+        title: assetForm.title.trim(),
+        format: assetForm.format,
+        external_url: assetForm.external_url.trim(),
+      });
+      setAssets((prev) => [created, ...prev]);
+      setAssetForm({
+        title: "",
+        format: "PDF",
+        external_url: "",
+      });
+      toast.success("Digital asset attached");
+    } catch (err) {
+      toast.error(extractErrorMessage(err, "Failed to attach digital asset"));
+    } finally {
+      setAddingAsset(false);
+    }
+  };
 
   if (!open || !book) return null;
 
@@ -360,6 +423,89 @@ function BookDetailsModal({ open, book, onClose, onCopyAdded }) {
                   </button>
                 </form>
               </div>
+            </div>
+
+            <div className="pt-4 border-t border-[var(--border-hairline)] space-y-3">
+              <div className="flex items-center justify-between">
+                <p className="text-[12px] font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
+                  <TbFileText size={14} strokeWidth={1.6} />
+                  <span>Digital E-Resources ({assets.length})</span>
+                </p>
+                <span className="text-[11px] font-mono text-[var(--text-muted)] flex items-center gap-1">
+                  <TbLock size={12} strokeWidth={1.6} />
+                  <span>HMAC Signed URLs</span>
+                </span>
+              </div>
+
+              {assets.length === 0 ? (
+                <p className="text-[12px] text-[var(--text-muted)]">
+                  No digital assets linked to this title yet.
+                </p>
+              ) : (
+                <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+                  {assets.map((asset) => (
+                    <div
+                      key={asset.id}
+                      className="flex items-center justify-between gap-3 px-2.5 py-2 rounded-[4px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-[12px]"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-medium text-[var(--text-primary)] truncate">
+                          {asset.title}
+                        </p>
+                        <p className="text-[11px] font-mono text-[var(--text-muted)]">
+                          {asset.format} · {asset.max_concurrent_seats || 10} seats
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={openingAssetId === asset.id}
+                        onClick={() => handleOpenSignedAsset(asset)}
+                        className="h-7 px-2.5 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-elevated)] text-[11px] font-medium text-[var(--text-primary)] flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-50"
+                      >
+                        <TbExternalLink size={13} strokeWidth={1.6} />
+                        <span>
+                          {openingAssetId === asset.id ? "Signing..." : "Open Signed Link"}
+                        </span>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <form onSubmit={handleAddAsset} className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                <input
+                  type="text"
+                  placeholder="E-resource title"
+                  value={assetForm.title}
+                  onChange={(e) => setAssetForm({ ...assetForm, title: e.target.value })}
+                  className="h-8 px-2.5 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[12px] text-[var(--text-primary)]"
+                />
+                <select
+                  value={assetForm.format}
+                  onChange={(e) => setAssetForm({ ...assetForm, format: e.target.value })}
+                  className="h-8 px-2 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[12px] text-[var(--text-primary)]"
+                >
+                  <option value="PDF">PDF</option>
+                  <option value="EPUB">EPUB</option>
+                  <option value="AUDIO">AUDIO</option>
+                  <option value="LINK">LINK</option>
+                </select>
+                <input
+                  type="url"
+                  placeholder="https://..."
+                  value={assetForm.external_url}
+                  onChange={(e) => setAssetForm({ ...assetForm, external_url: e.target.value })}
+                  className="h-8 px-2.5 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[12px] text-[var(--text-primary)] font-mono"
+                />
+                <button
+                  type="submit"
+                  disabled={addingAsset}
+                  className="h-8 px-3 rounded-[4px] bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[12px] font-medium flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+                >
+                  <TbPlus size={14} strokeWidth={1.6} />
+                  <span>{addingAsset ? "Saving..." : "Attach Asset"}</span>
+                </button>
+              </form>
             </div>
 
             <div className="pt-3 border-t border-[var(--border-hairline)] flex justify-end">
