@@ -4,6 +4,7 @@ const db = require("../../config/db");
 const { recordAudit } = require("../../services/auditService");
 const { parseCsvText } = require("../catalog/catalog.service");
 const { AppError } = require("../../middleware/errorHandler");
+const { encodeCode128B } = require("../../utils/code128");
 
 const CROCKFORD_BASE32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -14,6 +15,30 @@ const ALLOWED_MEMBER_STATUSES = new Set([
   "EXPIRED",
   "ALUMNI",
   "CLEARED",
+]);
+
+const ALLOWED_CARD_ISSUE_REASONS = new Set([
+  "NEW_ENROLLMENT",
+  "RENEWAL",
+  "LOST_REPLACEMENT",
+  "DAMAGED_REPLACEMENT",
+  "NAME_UPDATE",
+  "REISSUE",
+]);
+
+const ALLOWED_CARD_REVOKE_STATUSES = new Set([
+  "LOST",
+  "DAMAGED",
+  "REVOKED",
+  "EXPIRED",
+]);
+
+const ALLOWED_CARD_FILTER_STATUSES = new Set([
+  "ACTIVE",
+  "LOST",
+  "DAMAGED",
+  "REVOKED",
+  "EXPIRED",
 ]);
 
 const ALLOWED_SORT_MAP = {
@@ -932,19 +957,586 @@ async function setMemberBlock(identifier, blocked, payload = {}, actor = {}) {
 }
 
 // ==========================================
+// Identity Card Issuance & Barcode Scanner
+// ==========================================
+
+async function getMemberActiveCard(memberId, executor = db) {
+  try {
+    const [rows] = await executor.query(
+      `
+      SELECT *
+      FROM member_cards
+      WHERE member_id = ? AND status = 'ACTIVE'
+      ORDER BY id DESC
+      LIMIT 1
+      `,
+      [memberId]
+    );
+    return rows[0] || null;
+  } catch (err) {
+    if (err && err.code === "ER_NO_SUCH_TABLE") return null;
+    throw err;
+  }
+}
+
+async function listMemberCardsRegistry(query = {}) {
+  const { page, limit, offset } = parsePagination(query);
+  const conditions = ["m.deleted_at IS NULL"];
+  const params = [];
+
+  const q = typeof query.q === "string" ? query.q.trim() : "";
+  if (q) {
+    const pattern = `%${escapeLike(q)}%`;
+    conditions.push(
+      "(mc.card_number LIKE ? OR mc.barcode_value LIKE ? OR m.full_name LIKE ? OR m.member_code LIKE ? OR m.email LIKE ?)"
+    );
+    params.push(pattern, pattern, pattern, pattern, pattern);
+  }
+
+  if (query.status) {
+    const status = String(query.status).trim().toUpperCase();
+    if (!ALLOWED_CARD_FILTER_STATUSES.has(status)) {
+      throw new AppError(`Invalid card status filter: ${status}`, 400, {
+        code: "VALIDATION_ERROR",
+      });
+    }
+    conditions.push("mc.status = ?");
+    params.push(status);
+  }
+
+  const whereSql = conditions.join(" AND ");
+
+  const [[countRow]] = await db.query(
+    `
+    SELECT COUNT(*) AS total
+    FROM member_cards mc
+    JOIN members m ON m.id = mc.member_id
+    WHERE ${whereSql}
+    `,
+    params
+  );
+  const total = Number(countRow?.total || 0);
+
+  const [rows] = await db.query(
+    `
+    SELECT
+      mc.*,
+      m.public_id AS member_public_id,
+      m.member_code,
+      m.full_name,
+      m.email,
+      m.phone,
+      m.department,
+      m.status AS member_status,
+      mt.name AS tier_name,
+      mt.code AS tier_code,
+      br.name AS branch_name,
+      br.code AS branch_code
+    FROM member_cards mc
+    JOIN members m ON m.id = mc.member_id
+    LEFT JOIN membership_tiers mt ON mt.id = m.tier_id
+    LEFT JOIN branches br ON br.id = m.home_branch_id
+    WHERE ${whereSql}
+    ORDER BY mc.issued_at DESC, mc.id DESC
+    LIMIT ? OFFSET ?
+    `,
+    [...params, limit, offset]
+  );
+
+  return {
+    items: rows,
+    meta: {
+      page,
+      limit,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+      sort: "issued_at:desc",
+    },
+  };
+}
+
+async function listMemberCards(identifier) {
+  const member = await findMemberByIdentifier(identifier);
+  const [cards] = await db.query(
+    `
+    SELECT
+      mc.*,
+      u.full_name AS issued_by_name
+    FROM member_cards mc
+    LEFT JOIN users u ON u.id = mc.issued_by_user_id
+    WHERE mc.member_id = ?
+    ORDER BY mc.reissue_number DESC, mc.id DESC
+    `,
+    [member.id]
+  );
+
+  const activeCard = cards.find((c) => c.status === "ACTIVE") || null;
+  return {
+    member,
+    active_card: activeCard,
+    cards,
+  };
+}
+
+async function issueMemberCard(identifier, payload = {}, actor = {}) {
+  const issueReason = payload.issue_reason
+    ? String(payload.issue_reason).trim().toUpperCase()
+    : "NEW_ENROLLMENT";
+  if (!ALLOWED_CARD_ISSUE_REASONS.has(issueReason)) {
+    throw new AppError(`Invalid issue_reason: ${issueReason}`, 400, {
+      code: "VALIDATION_ERROR",
+    });
+  }
+
+  const revokePrevStatus = payload.revoke_previous_status
+    ? String(payload.revoke_previous_status).trim().toUpperCase()
+    : issueReason === "LOST_REPLACEMENT"
+    ? "LOST"
+    : issueReason === "DAMAGED_REPLACEMENT"
+    ? "DAMAGED"
+    : "REVOKED";
+
+  if (!ALLOWED_CARD_REVOKE_STATUSES.has(revokePrevStatus)) {
+    throw new AppError(
+      `Invalid revoke_previous_status: ${revokePrevStatus}`,
+      400,
+      { code: "VALIDATION_ERROR" }
+    );
+  }
+
+  const reissueFeePaise =
+    payload.reissue_fee_paise !== undefined && payload.reissue_fee_paise !== null && payload.reissue_fee_paise !== ""
+      ? parseNonNegativeInt(payload.reissue_fee_paise, "reissue_fee_paise")
+      : 0;
+
+  const notes = normalizeOptionalString(payload.notes);
+  const revokeReason =
+    normalizeOptionalString(payload.revoke_reason) ||
+    `Superseded by ${issueReason}`;
+
+  return db.withTransaction(async (conn) => {
+    const member = await findMemberByIdentifier(identifier, conn, { lock: true });
+    if (String(member.status || "ACTIVE").toUpperCase() === "SUSPENDED") {
+      throw new AppError(
+        "Cannot issue an active ID card to a suspended member",
+        409,
+        { code: "MEMBER_SUSPENDED" }
+      );
+    }
+
+    const [existingCards] = await conn.query(
+      `
+      SELECT id, card_number, status, reissue_number
+      FROM member_cards
+      WHERE member_id = ?
+      ORDER BY reissue_number DESC, id DESC
+      FOR UPDATE
+      `,
+      [member.id]
+    );
+
+    const activePrev = existingCards.filter((c) => c.status === "ACTIVE");
+    if (activePrev.length > 0) {
+      await conn.query(
+        `
+        UPDATE member_cards
+        SET status = ?, revoked_at = NOW(), revoke_reason = ?
+        WHERE member_id = ? AND status = 'ACTIVE'
+        `,
+        [revokePrevStatus, revokeReason, member.id]
+      );
+    }
+
+    const maxReissue = existingCards.reduce(
+      (max, row) => Math.max(max, Number(row.reissue_number || 0)),
+      0
+    );
+    const reissueNumber = maxReissue + 1;
+
+    const year = new Date().getUTCFullYear();
+    const paddedMember = String(member.id).padStart(5, "0");
+    const paddedSeq = String(reissueNumber).padStart(2, "0");
+    let cardNumber = `CRD-${year}-${paddedMember}-${paddedSeq}`;
+    let barcodeValue = `ID-${paddedMember}-${paddedSeq}`;
+
+    const [dupCheck] = await conn.query(
+      "SELECT id FROM member_cards WHERE card_number = ? OR barcode_value = ?",
+      [cardNumber, barcodeValue]
+    );
+    if (dupCheck.length > 0) {
+      const randSuffix = crypto.randomBytes(2).toString("hex").toUpperCase();
+      cardNumber = `CRD-${year}-${paddedMember}-${paddedSeq}-${randSuffix}`;
+      barcodeValue = `ID-${paddedMember}-${paddedSeq}-${randSuffix}`;
+    }
+
+    let expiresAt = normalizeOptionalString(payload.expires_at);
+    if (!expiresAt && member.expiry_date) {
+      expiresAt = formatDateYmd(member.expiry_date);
+      if (expiresAt === "N/A") expiresAt = null;
+    }
+    if (!expiresAt) {
+      const nextYear = new Date();
+      nextYear.setUTCFullYear(nextYear.getUTCFullYear() + 1);
+      expiresAt = nextYear.toISOString().slice(0, 10);
+    }
+
+    const [insertRes] = await conn.query(
+      `
+      INSERT INTO member_cards (
+        member_id,
+        card_number,
+        barcode_value,
+        status,
+        issue_reason,
+        reissue_number,
+        expires_at,
+        issued_by_user_id,
+        notes
+      ) VALUES (?, ?, ?, 'ACTIVE', ?, ?, ?, ?, ?)
+      `,
+      [
+        member.id,
+        cardNumber,
+        barcodeValue,
+        issueReason,
+        reissueNumber,
+        expiresAt,
+        actor.userId ?? null,
+        notes,
+      ]
+    );
+
+    if (reissueFeePaise > 0) {
+      await conn.query(
+        `
+        INSERT INTO fines (
+          member_id,
+          borrowing_id,
+          fine_type,
+          assessed_paise,
+          paid_paise,
+          waived_paise,
+          late_days,
+          status,
+          finalized_at
+        ) VALUES (?, NULL, 'CARD_REISSUE', ?, 0, 0, 0, 'PENDING', NOW())
+        `,
+        [member.id, reissueFeePaise]
+      );
+    }
+
+    const [[createdCard]] = await conn.query(
+      "SELECT * FROM member_cards WHERE id = ?",
+      [insertRes.insertId]
+    );
+
+    await recordAudit(
+      {
+        actorUserId: actor.userId ?? null,
+        actorRole: actor.role ?? null,
+        action: "MEMBER_CARD_ISSUED",
+        entityType: "member_cards",
+        entityId: String(createdCard.id),
+        before: activePrev[0] || null,
+        after: {
+          ...createdCard,
+          member_id: member.id,
+          member_code: member.member_code,
+          reissue_fee_paise: reissueFeePaise,
+        },
+        ipAddress: actor.ipAddress ?? null,
+        requestId: actor.requestId ?? null,
+      },
+      conn
+    );
+
+    return {
+      card: createdCard,
+      member,
+      reissue_fee_paise: reissueFeePaise,
+    };
+  });
+}
+
+async function revokeMemberCard(cardId, payload = {}, actor = {}) {
+  const numericId = Number(cardId);
+  if (!Number.isInteger(numericId) || numericId <= 0) {
+    throw new AppError("Invalid card id", 400, { code: "VALIDATION_ERROR" });
+  }
+
+  const nextStatus = payload.status
+    ? String(payload.status).trim().toUpperCase()
+    : "REVOKED";
+  if (!ALLOWED_CARD_REVOKE_STATUSES.has(nextStatus)) {
+    throw new AppError(`Invalid revoke status: ${nextStatus}`, 400, {
+      code: "VALIDATION_ERROR",
+    });
+  }
+
+  const reason =
+    normalizeOptionalString(payload.reason) ||
+    `Marked ${nextStatus} by operator`;
+
+  return db.withTransaction(async (conn) => {
+    const [[existing]] = await conn.query(
+      "SELECT * FROM member_cards WHERE id = ? FOR UPDATE",
+      [numericId]
+    );
+    if (!existing) {
+      throw new AppError("Member ID card not found", 404, {
+        code: "CARD_NOT_FOUND",
+      });
+    }
+
+    if (existing.status !== "ACTIVE") {
+      throw new AppError(
+        `Card is already ${existing.status}`,
+        409,
+        { code: "CARD_NOT_ACTIVE" }
+      );
+    }
+
+    await conn.query(
+      `
+      UPDATE member_cards
+      SET status = ?, revoked_at = NOW(), revoke_reason = ?
+      WHERE id = ?
+      `,
+      [nextStatus, reason, numericId]
+    );
+
+    const [[updated]] = await conn.query(
+      "SELECT * FROM member_cards WHERE id = ?",
+      [numericId]
+    );
+
+    await recordAudit(
+      {
+        actorUserId: actor.userId ?? null,
+        actorRole: actor.role ?? null,
+        action: "MEMBER_CARD_REVOKED",
+        entityType: "member_cards",
+        entityId: String(numericId),
+        before: { status: existing.status },
+        after: { status: nextStatus, reason },
+        ipAddress: actor.ipAddress ?? null,
+        requestId: actor.requestId ?? null,
+      },
+      conn
+    );
+
+    return updated;
+  });
+}
+
+/**
+ * Looks up a patron by scanned ID card barcode, card number, member code, or public ID.
+ * Returns member profile, scanned card status, obligations, active borrowings, and desk warnings.
+ */
+async function scanMemberCard(rawCode) {
+  const code = typeof rawCode === "string" ? rawCode.trim() : "";
+  if (!code) {
+    throw new AppError("Scan barcode or member code is required", 400, {
+      code: "VALIDATION_ERROR",
+    });
+  }
+
+  let matchedCard = null;
+  let matchType = "card";
+
+  const [cardRows] = await db.query(
+    `
+    SELECT *
+    FROM member_cards
+    WHERE barcode_value = ? OR card_number = ?
+    ORDER BY id DESC
+    LIMIT 1
+    `,
+    [code, code]
+  );
+
+  let memberId = null;
+  if (cardRows.length > 0) {
+    matchedCard = cardRows[0];
+    memberId = matchedCard.member_id;
+  } else {
+    matchType = "member_code";
+    const [memberRows] = await db.query(
+      `
+      SELECT id
+      FROM members
+      WHERE (member_code = ? OR public_id = ?)
+        AND deleted_at IS NULL
+      LIMIT 1
+      `,
+      [code, code]
+    );
+    if (memberRows.length === 0) {
+      throw new AppError(
+        `No library ID card or patron found for "${code}"`,
+        404,
+        { code: "CARD_OR_MEMBER_NOT_FOUND" }
+      );
+    }
+    memberId = memberRows[0].id;
+    matchedCard = await getMemberActiveCard(memberId);
+  }
+
+  const member = await findMemberByIdentifier(memberId);
+  const obligations = await getMemberObligations(member.id);
+
+  const [activeBorrowings] = await db.query(
+    `
+    SELECT
+      b.id,
+      b.book_id,
+      b.copy_id,
+      b.issue_date,
+      b.due_date,
+      b.status,
+      b.renewal_count,
+      bk.title,
+      bk.author,
+      bk.isbn,
+      bc.barcode AS copy_barcode,
+      DATEDIFF(CURDATE(), b.due_date) AS overdue_days
+    FROM borrowings b
+    JOIN books bk ON bk.id = b.book_id
+    LEFT JOIN book_copies bc ON bc.id = b.copy_id
+    WHERE b.member_id = ? AND b.status IN ('Issued', 'ISSUED', 'OVERDUE')
+    ORDER BY b.due_date ASC, b.id DESC
+    `,
+    [member.id]
+  );
+
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const warnings = [];
+
+  if (!matchedCard) {
+    warnings.push({
+      code: "NO_ACTIVE_CARD",
+      severity: "warning",
+      message: "Patron has no issued identity card on record.",
+    });
+  } else {
+    const cardStatus = String(matchedCard.status || "ACTIVE").toUpperCase();
+    if (cardStatus !== "ACTIVE") {
+      warnings.push({
+        code: "CARD_NOT_ACTIVE",
+        severity: "danger",
+        message: `Scanned ID card (${matchedCard.card_number}) is ${cardStatus}${
+          matchedCard.revoke_reason ? `: ${matchedCard.revoke_reason}` : ""
+        }. Do not circulate on this card.`,
+      });
+    } else if (matchedCard.expires_at) {
+      const cardExpiry = formatDateYmd(matchedCard.expires_at);
+      if (cardExpiry !== "N/A" && cardExpiry < todayIso) {
+        warnings.push({
+          code: "CARD_EXPIRED",
+          severity: "danger",
+          message: `ID card expired on ${cardExpiry}. Reissue required.`,
+        });
+      }
+    }
+  }
+
+  const memberStatus = String(member.status || "ACTIVE").toUpperCase();
+  if (memberStatus !== "ACTIVE") {
+    warnings.push({
+      code: "MEMBER_NOT_ACTIVE",
+      severity: "danger",
+      message: `Patron membership status is ${memberStatus}.`,
+    });
+  }
+
+  const overdueLoans = activeBorrowings.filter(
+    (b) => Number(b.overdue_days || 0) > 0
+  );
+  if (overdueLoans.length > 0) {
+    warnings.push({
+      code: "OVERDUE_LOANS",
+      severity: "warning",
+      message: `${overdueLoans.length} active loan(s) past due date.`,
+    });
+  }
+
+  if (obligations.unpaid_paise > 0) {
+    warnings.push({
+      code: "UNPAID_FINES",
+      severity: "warning",
+      message: `Outstanding unpaid balance: Rs. ${(obligations.unpaid_paise / 100).toFixed(2)}.`,
+    });
+  }
+
+  const maxLoans = Number(member.max_active_loans ?? 3);
+  if (obligations.active_loans >= maxLoans) {
+    warnings.push({
+      code: "LOAN_LIMIT_REACHED",
+      severity: "warning",
+      message: `Loan limit reached (${obligations.active_loans} / ${maxLoans}).`,
+    });
+  }
+
+  const hasHardBlock = warnings.some((w) => w.severity === "danger");
+
+  return {
+    scanned_code: code,
+    match_type: matchType,
+    can_borrow: !hasHardBlock && obligations.active_loans < maxLoans,
+    card: matchedCard,
+    member,
+    obligations: {
+      ...obligations,
+      max_active_loans: maxLoans,
+      max_reservations: Number(member.max_reservations ?? 3),
+      loan_days: Number(member.loan_days ?? 14),
+    },
+    active_borrowings: activeBorrowings,
+    warnings,
+  };
+}
+
+// ==========================================
 // PDF Generators (Library ID Card & Clearance)
 // ==========================================
 
-async function generateMemberCardPdf(identifier) {
+async function generateMemberCardPdf(identifier, options = {}) {
   const member = await findMemberByIdentifier(identifier);
   const [settingsRows] = await db.query(
     "SELECT library_name, library_phone, library_email FROM settings LIMIT 1"
   );
   const libraryName = settingsRows[0]?.library_name || "Librarium Institutional Library";
-  const code = member.member_code || `LIB-${member.id}`;
+  const memberCode = member.member_code || `LIB-${member.id}`;
+
+  let card = null;
+  if (options.cardId) {
+    try {
+      const [rows] = await db.query(
+        "SELECT * FROM member_cards WHERE id = ? AND member_id = ? LIMIT 1",
+        [Number(options.cardId), member.id]
+      );
+      card = rows[0] || null;
+    } catch (err) {
+      if (err && err.code !== "ER_NO_SUCH_TABLE") throw err;
+    }
+  } else {
+    card = await getMemberActiveCard(member.id);
+  }
+
+  const cardNumber = card?.card_number || memberCode;
+  const barcodeValue = card?.barcode_value || memberCode;
+  const cardStatus = card?.status || member.status || "ACTIVE";
+  const validUntil = card?.expires_at
+    ? formatDateYmd(card.expires_at)
+    : formatDateYmd(member.expiry_date);
+  const issuedDate = card?.issued_at
+    ? formatDateYmd(card.issued_at)
+    : formatDateYmd(member.join_date);
+
+  const encodedBarcode = encodeCode128B(barcodeValue);
 
   const buffer = await buildPdfBuffer(
-    { size: [340, 215], margin: 16, info: { Title: `Library ID Card - ${code}` } },
+    { size: [340, 215], margin: 16, info: { Title: `Library ID Card - ${cardNumber}` } },
     (doc) => {
       // Card outer frame
       doc
@@ -974,92 +1566,108 @@ async function generateMemberCardPdf(identifier) {
         .fillColor("#0F172A")
         .font("Helvetica-Bold")
         .fontSize(13)
-        .text(member.full_name, 18, 52, { width: 215 });
+        .text(member.full_name, 18, 50, { width: 215 });
 
       doc
-        .fillColor("#2563EB")
+        .fillColor("#1D4ED8")
         .font("Courier-Bold")
-        .fontSize(10)
-        .text(code, 18, 70);
+        .fontSize(9.5)
+        .text(`${memberCode}  ·  ${cardNumber}`, 18, 68);
 
       // Status box
-      const statusColor = member.status === "ACTIVE" ? "#15803D" : "#B91C1C";
+      const statusColor = cardStatus === "ACTIVE" ? "#15803D" : "#B91C1C";
       doc
         .lineWidth(0.8)
         .strokeColor(statusColor)
-        .rect(252, 52, 68, 18)
+        .rect(252, 50, 68, 18)
         .stroke();
       doc
         .fillColor(statusColor)
         .font("Helvetica-Bold")
         .fontSize(8)
-        .text(member.status || "ACTIVE", 252, 57, { width: 68, align: "center" });
+        .text(cardStatus, 252, 55, { width: 68, align: "center" });
 
       // Metadata grid
       doc.fillColor("#475569").font("Helvetica").fontSize(7.5);
-      doc.text("TIER", 18, 92);
-      doc.text("HOME BRANCH", 130, 92);
-      doc.text("DEPARTMENT", 240, 92);
+      doc.text("TIER", 18, 88);
+      doc.text("HOME BRANCH", 130, 88);
+      doc.text("DEPARTMENT", 240, 88);
 
       doc.fillColor("#0F172A").font("Helvetica-Bold").fontSize(8.5);
-      doc.text(member.tier_name || member.membership_type || "Standard", 18, 102, {
+      doc.text(member.tier_name || member.membership_type || "Standard", 18, 98, {
         width: 105,
       });
       doc.text(
         member.branch_name || member.branch_code || "Main Library",
         130,
-        102,
+        98,
         { width: 105 }
       );
-      doc.text(member.department || "General", 240, 102, { width: 82 });
+      doc.text(member.department || "General", 240, 98, { width: 82 });
 
       doc.fillColor("#475569").font("Helvetica").fontSize(7.5);
-      doc.text("ISSUED / JOINED", 18, 126);
-      doc.text("VALID UNTIL", 130, 126);
-      doc.text("PUBLIC ID", 240, 126);
+      doc.text("ISSUED DATE", 18, 118);
+      doc.text("VALID UNTIL", 130, 118);
+      doc.text("PUBLIC ID", 240, 118);
 
       doc.fillColor("#0F172A").font("Courier").fontSize(8);
-      doc.text(formatDateYmd(member.join_date), 18, 136);
-      doc.text(formatDateYmd(member.expiry_date), 130, 136);
-      doc.text((member.public_id || String(member.id)).slice(0, 14), 240, 136);
+      doc.text(issuedDate, 18, 128);
+      doc.text(validUntil, 130, 128);
+      doc.text((member.public_id || String(member.id)).slice(0, 14), 240, 128);
 
-      // Deterministic visual barcode strip
-      const barY = 160;
-      let barX = 18;
+      // Standards-compliant Code 128B barcode inside crisp white quiet-zone plate
+      const plateX = 18;
+      const plateY = 144;
+      const plateW = 304;
+      const plateH = 38;
+      doc
+        .lineWidth(0.5)
+        .strokeColor("#CBD5E1")
+        .fillColor("#FFFFFF")
+        .rect(plateX, plateY, plateW, plateH)
+        .fillAndStroke();
+
+      const maxDrawWidth = plateW - 24;
+      const moduleWidth = Math.min(1.6, maxDrawWidth / encodedBarcode.totalModules);
+      const barcodeDrawWidth = encodedBarcode.totalModules * moduleWidth;
+      const startX = plateX + (plateW - barcodeDrawWidth) / 2;
+      const barY = plateY + 5;
+      const barHeight = 22;
+
       doc.fillColor("#0F172A");
-      for (let i = 0; i < code.length; i += 1) {
-        const charCode = code.charCodeAt(i);
-        const w1 = (charCode % 3) + 1;
-        const gap = ((charCode >> 2) % 2) + 1.2;
-        const w2 = ((charCode >> 4) % 2) + 1;
-        doc.rect(barX, barY, w1, 22).fill();
-        barX += w1 + gap;
-        doc.rect(barX, barY, w2, 22).fill();
-        barX += w2 + 1.8;
-        if (barX > 220) break;
+      for (const bar of encodedBarcode.bars) {
+        doc
+          .rect(startX + bar.x * moduleWidth, barY, bar.width * moduleWidth, barHeight)
+          .fill();
       }
 
       doc
-        .fillColor("#64748B")
-        .font("Courier")
-        .fontSize(7)
-        .text(`SCAN CODE: ${code}`, 18, 186);
+        .fillColor("#0F172A")
+        .font("Courier-Bold")
+        .fontSize(7.5)
+        .text(barcodeValue, plateX, plateY + 28, {
+          width: plateW,
+          align: "center",
+        });
 
       doc
         .fillColor("#64748B")
         .font("Helvetica")
         .fontSize(6.5)
-        .text("Non-transferable institutional ID. Report loss immediately.", 175, 186, {
-          width: 148,
-          align: "right",
-        });
+        .text(
+          "Non-transferable institutional ID. Scan Code-128 barcode at circulation desk.",
+          18,
+          190,
+          { width: 304, align: "center" }
+        );
     }
   );
 
   return {
     buffer,
-    filename: `library-card-${code}.pdf`,
+    filename: `library-card-${cardNumber}.pdf`,
     member,
+    card,
   };
 }
 
@@ -1537,6 +2145,11 @@ module.exports = {
   updateMember,
   deleteMember,
   setMemberBlock,
+  listMemberCardsRegistry,
+  listMemberCards,
+  issueMemberCard,
+  revokeMemberCard,
+  scanMemberCard,
   generateMemberCardPdf,
   generateClearanceCertificatePdf,
   bulkImportMembers,

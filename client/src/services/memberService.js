@@ -61,10 +61,35 @@ export const bulkImportMembers = async ({ rows, csv, dryRun = false }) => {
   return unwrapData(res);
 };
 
-export const downloadMemberCardPdf = (id, memberCode) =>
+export const listAllMemberCards = async (params = {}) => {
+  const res = await v1Api.get("/members/cards", { params });
+  return unwrapData(res);
+};
+
+export const getMemberCards = async (id) => {
+  const res = await v1Api.get(`/members/${id}/cards`);
+  return unwrapData(res);
+};
+
+export const issueMemberCard = async (id, data = {}) => {
+  const res = await v1Api.post(`/members/${id}/cards`, data);
+  return unwrapData(res);
+};
+
+export const revokeMemberCard = async (cardId, data = {}) => {
+  const res = await v1Api.patch(`/members/cards/${cardId}/revoke`, data);
+  return unwrapData(res);
+};
+
+export const scanMemberCard = async (code) => {
+  const res = await v1Api.get(`/members/scan/${encodeURIComponent(String(code).trim())}`);
+  return unwrapData(res);
+};
+
+export const downloadMemberCardPdf = (id, memberCode, cardId = null) =>
   downloadBlobFromApi(
     v1Api,
-    `/members/${id}/card/pdf`,
+    `/members/${id}/card/pdf${cardId ? `?cardId=${encodeURIComponent(cardId)}` : ""}`,
     `Library_ID_Card_${memberCode || id}.pdf`
   );
 

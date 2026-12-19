@@ -119,8 +119,8 @@ function MemberTable({
                           type="button"
                           onClick={() => onDownloadCard(member)}
                           className="h-8 px-2 rounded-[4px] border border-[var(--border-hairline)] bg-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] text-[11px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer"
-                          title="Download Library ID Card PDF"
-                          aria-label={`ID Card PDF for ${member.full_name}`}
+                          title="Issue / View Library ID Card"
+                          aria-label={`Issue or view ID Card for ${member.full_name}`}
                         >
                           <TbIdBadge2 size={15} strokeWidth={1.6} />
                           <span className="hidden xl:inline">ID Card</span>

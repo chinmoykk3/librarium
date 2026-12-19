@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import Swal from "sweetalert2";
-import { TbSearch, TbPlus, TbUpload } from "react-icons/tb";
+import { TbSearch, TbPlus, TbUpload, TbBarcode } from "react-icons/tb";
 import { toast } from "react-toastify";
 
 import MainLayout from "../layouts/MainLayout";
 import MemberTable from "../components/members/MemberTable";
 import MemberModal from "../components/members/MemberModal";
 import MemberForm from "../components/members/MemberForm";
+import MemberCardModal from "../components/members/MemberCardModal";
 
 import { extractErrorMessage } from "../api/axios";
 import {
@@ -16,7 +18,6 @@ import {
   blockMember,
   unblockMember,
   bulkImportMembers,
-  downloadMemberCardPdf,
   downloadMemberClearancePdf,
 } from "../services/memberService";
 
@@ -28,6 +29,7 @@ function Members() {
   const [members, setMembers] = useState([]);
   const [open, setOpen] = useState(false);
   const [selectedMember, setSelectedMember] = useState(null);
+  const [cardModalMember, setCardModalMember] = useState(null);
   const [search, setSearch] = useState("");
 
   const [importOpen, setImportOpen] = useState(false);
@@ -166,16 +168,8 @@ function Members() {
     }
   };
 
-  const handleDownloadCard = async (member) => {
-    try {
-      await downloadMemberCardPdf(member.id, member.member_code);
-    } catch (err) {
-      Swal.fire({
-        icon: "error",
-        title: "ID Card Unavailable",
-        text: extractErrorMessage(err, "Unable to generate library ID card PDF."),
-      });
-    }
+  const handleOpenCardModal = (member) => {
+    setCardModalMember(member);
   };
 
   const handleDownloadClearance = async (member) => {
@@ -278,6 +272,14 @@ function Members() {
             />
           </div>
 
+          <Link
+            to="/id-cards"
+            className="h-9 px-3 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-subtle)] text-[var(--text-primary)] text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors"
+          >
+            <TbBarcode size={16} strokeWidth={1.6} />
+            <span>ID Card Scanner</span>
+          </Link>
+
           <button
             type="button"
             onClick={() => {
@@ -311,9 +313,16 @@ function Members() {
           setOpen(true);
         }}
         onDelete={handleDelete}
-        onDownloadCard={handleDownloadCard}
+        onDownloadCard={handleOpenCardModal}
         onDownloadClearance={handleDownloadClearance}
         onToggleBlock={handleToggleBlock}
+      />
+
+      <MemberCardModal
+        open={Boolean(cardModalMember)}
+        member={cardModalMember}
+        onClose={() => setCardModalMember(null)}
+        onUpdated={loadMembers}
       />
 
       <MemberModal

@@ -131,12 +131,70 @@ exports.unblockMember = async (req, res, next) => {
 exports.getMemberCardPdf = async (req, res, next) => {
   try {
     const { buffer, filename } = await membersService.generateMemberCardPdf(
-      req.params.id
+      req.params.id,
+      { cardId: req.query.cardId }
     );
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `inline; filename="${filename}"`);
     res.setHeader("Content-Length", buffer.length);
     return res.send(buffer);
+  } catch (err) {
+    return next(err);
+  }
+};
+
+exports.listAllMemberCards = async (req, res, next) => {
+  try {
+    const { items, meta } = await membersService.listMemberCardsRegistry(
+      req.query
+    );
+    return sendPaginated(res, items, meta);
+  } catch (err) {
+    return next(err);
+  }
+};
+
+exports.getMemberCards = async (req, res, next) => {
+  try {
+    const data = await membersService.listMemberCards(req.params.id);
+    return sendSuccess(res, data);
+  } catch (err) {
+    return next(err);
+  }
+};
+
+exports.issueMemberCard = async (req, res, next) => {
+  try {
+    const result = await membersService.issueMemberCard(
+      req.params.id,
+      req.body,
+      getActor(req)
+    );
+    return sendSuccess(res, result, 201);
+  } catch (err) {
+    return next(err);
+  }
+};
+
+exports.revokeMemberCard = async (req, res, next) => {
+  try {
+    const card = await membersService.revokeMemberCard(
+      req.params.cardId,
+      req.body,
+      getActor(req)
+    );
+    return sendSuccess(res, card);
+  } catch (err) {
+    return next(err);
+  }
+};
+
+exports.scanMemberCard = async (req, res, next) => {
+  try {
+    const result = await membersService.scanMemberCard(
+      req.params.code || req.query.code
+    );
+    return sendSuccess(res, result);
   } catch (err) {
     return next(err);
   }

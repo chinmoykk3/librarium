@@ -17,6 +17,7 @@ import Profile from "../pages/Profile";
 import Opac from "../pages/Opac";
 import Acquisitions from "../pages/Acquisitions";
 import Audits from "../pages/Audits";
+import IdCards from "../pages/IdCards";
 
 import PrivateRoute from "./PrivateRoute";
 import AdminRoute from "./AdminRoute";
@@ -78,6 +79,16 @@ function AppRoutes() {
         element={
           <PrivateRoute>
             <Members />
+          </PrivateRoute>
+        }
+      />
+
+      {/* ID Cards & Desk Scanner */}
+      <Route
+        path="/id-cards"
+        element={
+          <PrivateRoute>
+            <IdCards />
           </PrivateRoute>
         }
       />

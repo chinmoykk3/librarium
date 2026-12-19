@@ -25,6 +25,26 @@ router.patch(
   membersController.updateMembershipTier
 );
 
+// Identity Card Registry & Barcode Scanner Lookup (must stay before /members/:id)
+router.get(
+  "/members/cards",
+  authenticate,
+  authorize("members:read"),
+  membersController.listAllMemberCards
+);
+router.get(
+  "/members/scan/:code",
+  authenticate,
+  authorize("members:read", "circulation:read"),
+  membersController.scanMemberCard
+);
+router.patch(
+  "/members/cards/:cardId/revoke",
+  authenticate,
+  authorize("members:block", "members:update", "Admin"),
+  membersController.revokeMemberCard
+);
+
 // Members CRUD
 router.get(
   "/members",
@@ -77,7 +97,19 @@ router.delete(
   membersController.unblockMember
 );
 
-// PDF Cards & Clearance Certificates
+// Identity Cards & Clearance Certificates
+router.get(
+  "/members/:id/cards",
+  authenticate,
+  authorize("members:read"),
+  membersController.getMemberCards
+);
+router.post(
+  "/members/:id/cards",
+  authenticate,
+  authorize("members:create", "members:update", "Admin"),
+  membersController.issueMemberCard
+);
 router.get(
   "/members/:id/card/pdf",
   authenticate,

@@ -5,6 +5,7 @@ import { toast } from "react-toastify";
 
 import { extractErrorMessage } from "../../api/axios";
 import { getCopyByBarcode } from "../../services/bookService";
+import { scanMemberCard } from "../../services/memberService";
 import {
   getBooks,
   getMembers,
@@ -98,8 +99,12 @@ function BorrowForm({ onSuccess }) {
   const [copyLookup, setCopyLookup] = useState(null);
   const [lookingUp, setLookingUp] = useState(false);
 
+  const [cardLookup, setCardLookup] = useState(null);
+  const [scanningCard, setScanningCard] = useState(false);
+
   const [form, setForm] = useState({
     member_id: "",
+    card_barcode: "",
     book_id: "",
     copy_barcode: "",
   });
@@ -152,6 +157,36 @@ function BorrowForm({ onSuccess }) {
     label: `${book.title} — ${book.available} avail.${book.isbn ? ` · ${book.isbn}` : ""}`,
   }));
 
+  const handleCardScanLookup = async () => {
+    const code = form.card_barcode.trim();
+    if (!code) {
+      toast.error("Scan or enter a patron ID card barcode");
+      return;
+    }
+
+    try {
+      setScanningCard(true);
+      const result = await scanMemberCard(code);
+      setCardLookup(result);
+      if (result?.member?.id) {
+        setForm((prev) => ({
+          ...prev,
+          member_id: result.member.id,
+        }));
+      }
+      if (result?.warnings?.some((w) => w.severity === "danger")) {
+        toast.warning(result.warnings[0]?.message || "ID card verification warning");
+      } else {
+        toast.success(`Patron matched: ${result?.member?.full_name || code}`);
+      }
+    } catch (err) {
+      setCardLookup(null);
+      toast.error(extractErrorMessage(err, "ID card barcode not found"));
+    } finally {
+      setScanningCard(false);
+    }
+  };
+
   const handleBarcodeLookup = async () => {
     const code = form.copy_barcode.trim();
     if (!code) {
@@ -193,6 +228,9 @@ function BorrowForm({ onSuccess }) {
       const payload = {
         member_id: form.member_id,
       };
+      if (form.card_barcode.trim()) {
+        payload.card_barcode = form.card_barcode.trim();
+      }
       if (form.book_id) payload.book_id = form.book_id;
       if (trimmedBarcode) payload.copy_barcode = trimmedBarcode;
 
@@ -209,6 +247,78 @@ function BorrowForm({ onSuccess }) {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
+      <div>
+        <label
+          htmlFor="borrow-card-barcode"
+          className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1.5"
+        >
+          Patron ID Card Barcode (Optional — Scan or Enter)
+        </label>
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1">
+            <TbBarcode
+              size={16}
+              strokeWidth={1.6}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none"
+            />
+            <input
+              id="borrow-card-barcode"
+              type="text"
+              value={form.card_barcode}
+              onChange={(e) => {
+                setCardLookup(null);
+                setForm((prev) => ({
+                  ...prev,
+                  card_barcode: e.target.value,
+                }));
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  handleCardScanLookup();
+                }
+              }}
+              placeholder="e.g. ID-00001-01 or LIB-2026-00001"
+              className="h-9 w-full pl-9 pr-3 rounded-[4px] bg-[var(--bg-elevated)] border border-[var(--border-strong)] font-mono text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB]"
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={handleCardScanLookup}
+            disabled={scanningCard}
+            className="h-9 px-3 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-subtle)] text-[12px] font-medium text-[var(--text-primary)] inline-flex items-center gap-1.5 transition-colors disabled:opacity-60 cursor-pointer"
+          >
+            <TbSearch size={15} strokeWidth={1.6} />
+            <span>{scanningCard ? "Scanning..." : "Scan ID"}</span>
+          </button>
+        </div>
+
+        {cardLookup && (
+          <div className="mt-2 rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-2 flex items-center justify-between gap-2 text-[12px]">
+            <div className="min-w-0">
+              <p className="font-medium text-[var(--text-primary)] truncate">
+                {cardLookup.member?.full_name}
+              </p>
+              <p className="font-mono text-[11px] text-[var(--text-muted)]">
+                {cardLookup.card?.card_number || cardLookup.member?.member_code} ·{" "}
+                Loans: {cardLookup.obligations?.active_loans ?? 0}/
+                {cardLookup.obligations?.max_active_loans ?? 3}
+              </p>
+            </div>
+            <span
+              className={`rounded-[2px] border px-2 py-0.5 font-mono text-[11px] shrink-0 ${
+                cardLookup.can_borrow
+                  ? "border-[#BBF7D0] dark:border-[#065F46] bg-[#F0FDF4] dark:bg-[#064E3B]/40 text-[#15803D] dark:text-[#34D399]"
+                  : "border-[#FECACA] dark:border-[#7F1D1D] bg-[#FEF2F2] dark:bg-[#450A0A]/40 text-[#B91C1C] dark:text-[#F87171]"
+              }`}
+            >
+              {cardLookup.card?.status || (cardLookup.can_borrow ? "VERIFIED" : "HOLD")}
+            </span>
+          </div>
+        )}
+      </div>
+
       <div>
         <label className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1.5">
           Member

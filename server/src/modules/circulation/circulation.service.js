@@ -188,13 +188,24 @@ exports.listBorrowings = async ({
  * Atomically issue a physical copy (by copy_barcode or book_id) to a member (by member_code or member_id).
  */
 exports.issueBook = async (payload, actor) => {
-  const { copy_barcode, book_id, member_code, member_id, branch_id, notes } =
-    payload || {};
+  const {
+    copy_barcode,
+    book_id,
+    member_code,
+    member_id,
+    card_barcode,
+    branch_id,
+    notes,
+  } = payload || {};
 
-  if (!member_code && !member_id) {
-    throw new AppError("member_code or member_id is required", 400, {
-      code: "MISSING_MEMBER_IDENTIFIER",
-    });
+  if (!member_code && !member_id && !card_barcode) {
+    throw new AppError(
+      "card_barcode, member_code, or member_id is required",
+      400,
+      {
+        code: "MISSING_MEMBER_IDENTIFIER",
+      },
+    );
   }
 
   if (!copy_barcode && !book_id) {
@@ -204,9 +215,55 @@ exports.issueBook = async (payload, actor) => {
   }
 
   return db.withTransaction(async (conn) => {
+    let resolvedMemberId = member_id ? Number(member_id) : null;
+
+    if (card_barcode && String(card_barcode).trim()) {
+      const scanVal = String(card_barcode).trim();
+      const [cardRows] = await conn.query(
+        `
+        SELECT id, member_id, card_number, status, expires_at
+        FROM member_cards
+        WHERE barcode_value = ? OR card_number = ?
+        ORDER BY id DESC
+        LIMIT 1
+        FOR UPDATE
+        `,
+        [scanVal, scanVal],
+      );
+
+      if (cardRows.length > 0) {
+        const card = cardRows[0];
+        if (String(card.status).toUpperCase() !== "ACTIVE") {
+          throw new AppError(
+            `ID card ${card.card_number} is ${card.status} and cannot be used for checkout`,
+            409,
+            { code: "CARD_NOT_ACTIVE" },
+          );
+        }
+        if (card.expires_at) {
+          const todayIso = toIsoDateString(new Date());
+          const expIso = toIsoDateString(card.expires_at);
+          if (expIso && todayIso && expIso < todayIso) {
+            throw new AppError(`ID card ${card.card_number} has expired`, 409, {
+              code: "CARD_EXPIRED",
+            });
+          }
+        }
+        resolvedMemberId = card.member_id;
+      }
+    }
+
     // 1. Lock member and tier policy
-    const memberWhere = member_code ? "m.member_code = ?" : "m.id = ?";
-    const memberParam = member_code ? String(member_code).trim() : Number(member_id);
+    const memberWhere = resolvedMemberId
+      ? "m.id = ?"
+      : member_code
+      ? "m.member_code = ?"
+      : "m.member_code = ?";
+    const memberParam = resolvedMemberId
+      ? resolvedMemberId
+      : member_code
+      ? String(member_code).trim()
+      : String(card_barcode).trim();
 
     const [[member]] = await conn.query(
       `
