@@ -1,0 +1,72 @@
+name: Librarium CI
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+    branches:
+      - main
+      - master
+
+jobs:
+  server-test:
+    name: Server Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run server test suite
+        env:
+          NODE_ENV: test
+          JWT_SECRET: ci-test-jwt-secret-key-min-32-chars
+        run: npm test
+
+  client-build:
+    name: Client Lint, Build & UI Policy
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Build production bundle
+        run: npm run build
+
+      - name: Check zero banned UI patterns (DESIGN.md Section 10)
+        run: |
+          if grep -rnE "lucide-react|rounded-full|rounded-2xl|rounded-3xl|bg-gradient-to-|purple-|indigo-|violet-|pink-|#8B5CF6|#EC4899" src/; then
+            echo "Banned UI pattern detected! See DESIGN.md Section 10."
+            exit 1
+          fi
+          echo "DESIGN.md Section 10 UI pattern check passed."

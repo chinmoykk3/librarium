@@ -1,36 +1,56 @@
-# Librarium — Institutional Library Operations & Circulation Platform
+# Librarium — Institutional Library Operations & Integrated Library System (ILS)
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
 ![React](https://img.shields.io/badge/React-19-blue)
-![Node.js](https://img.shields.io/badge/Node.js-Express_4-green)
+![Node.js](https://img.shields.io/badge/Node.js-20_Express_4-green)
 ![MySQL](https://img.shields.io/badge/Database-MySQL_8-orange)
 
-Librarium is a full-stack Library Management System built with **React 19 + Vite + Tailwind CSS v4** on the frontend and **Node.js + Express + MySQL2** on the backend. It manages catalog inventory, patron records, circulation (issue/return), overdue fine tracking, QR-linked public book pages, activity logs, notifications, institutional settings, and reporting exports.
+Librarium is a full-stack Integrated Library System (ILS) built with **React 19 + Vite + Tailwind CSS v4** on the frontend and **Node.js 20 + Express 4 + MySQL 8** on the backend. It combines a modular `/api/v1` domain architecture (with backward-compatible `/api/*` legacy routes), transactional circulation, Code-128B patron ID cards, multi-branch transfers, procurement & study spaces, signed digital asset access, observability metrics, standards interchange (MARC21, Dublin Core, 3M SIP2), DPDP/GDPR compliance, MFA/OIDC SSO, and Docker + GitHub Actions CI.
 
 ### Companion Specifications
 
-- [DESIGN.md](./DESIGN.md) — Official UI/UX & Design System Specification (tokens, typography, component standards)
+- [DESIGN.md](./DESIGN.md) — Institutional UI/UX & Design System Specification (tokens, typography, component standards, Section 10 verification checklist)
 - [BACKEND_ARCHITECTURE.md](./BACKEND_ARCHITECTURE.md) — Backend Architecture, Security Audit & Enterprise Replan
+- [server/src/docs/openapi.yaml](./server/src/docs/openapi.yaml) — OpenAPI 3.1 specification (served interactively at `/api/v1/docs` and `/api/v1/openapi.json`)
 
 ---
 
-## Core Features
+## Platform Capabilities (Phases 0–4)
 
-- **Authentication & RBAC:** JWT-based authentication (`Admin` and `Student` roles), protected API routes, and profile management.
-- **Catalog & QR Public Holdings:** Full book CRUD with cover image uploads, stock availability tracking (`available / quantity`), QR code modal generation, and unauthenticated public catalog pages at `/book/:id`.
-- **Patron Management:** Member CRUD with membership types (`Student`, `Faculty`, `Staff`, etc.) and deletion guards against active loans or unpaid fines.
-- **Transactional Circulation:** Atomic book issuance and return with `settings`-driven loan duration (`borrow_days`), max concurrent loans (`max_books`), and automatic stock updates.
-- **Fines Ledger:** Read-only fine computation using `settings.fine_per_day`, frozen fine amounts on returned/paid records, and fine settlement.
-- **Dashboard & Reports:** Real-time library KPIs, circulation/category charts, overdue monitoring, activity feed, notifications, and client-side PDF/Excel/print exports.
-- **Global Search & Settings:** Cross-entity search (`books`, `members`, `borrowings`) and configurable library metadata and circulation policies.
+### Phase 0 & Phase 1 — Core ILS, Modular `/api/v1`, RBAC & Patron Engagement
+- **Authentication, RBAC & Session Security:** JWT access tokens + HTTP-only refresh token rotation, account lockout tracking, role-permission matrix (`Super Admin`, `Admin`, `Librarian`, `Assistant`, `Student`, `Faculty`, `Public`), and admin user management (`/api/v1/auth/*`, `/api/v1/admin/users/*`).
+- **Modular `/api/v1` Domain Architecture:** Organized under `server/src/modules/` alongside legacy `/api/*` routes for backward compatibility, standardized envelopes (`apiResponse.js`), Zod request validation (`validate.js`), Pino structured logging, Helmet, CORS allowlisting, and rate limiting.
+- **Catalog, Copies & Public OPAC:** Copy-level inventory (`book_copies` with accession barcodes), ISBN-10/ISBN-13 normalization (`server/src/utils/isbn.js`), cover uploads (`/uploads/*`), QR-linked public holdings (`/book/:id`), public OPAC (`/opac`), and acquisition suggestions/voting/reviews (`/acquisitions`).
+- **Transactional Circulation, Holds & Fines:** Atomic issue/return/renewal flows with branch & holiday policy enforcement (`datePolicy.js`), patron holds/reservations, paise-accurate fine assessment, waivers, payment allocations, and CSV/PDF/Excel exports (`csvSafe.js`).
+- **System Administration & Stocktake Audits:** Multi-branch registry, holiday calendar, announcements, user-scoped notifications, immutable audit logs, health probes (`/api/v1/health/live`, `/api/v1/health/ready`), and inventory stocktake audits (`/audits`).
+
+### Member Identity Cards & Desk Scanner
+- **Code-128B Barcode PDFs & Desk Lookup:** Pure JS Code-128B barcode encoding (`server/src/utils/code128.js`, `client/src/utils/code128.js`), printable PDF patron ID cards (`GET /api/v1/members/:id/card/pdf`), batch label sheets (`POST /api/v1/members/cards/labels/pdf`), clearance certificates (`GET /api/v1/members/:id/clearance/pdf`), card revocation, and barcode scanner desk lookup (`/id-cards`, `GET /api/v1/members/scan/:code`).
+
+### Phase 2 — Automation & Multi-Branch Transfers
+- **In-Process Automation & Templates:** Scheduled job execution (`server/src/modules/automation/automation.service.js`) for overdue sweeps, due-soon reminders, hold expiry, and reservation notifications (`scheduled_jobs_log`), configurable `notification_templates`, and user `notification_preferences` (`/automations`).
+- **Inter-Branch Transfers:** Copy-level transfer dispatch, transit tracking, receipt, and cancellation across library branches (`interlibrary_transfers`, `/transfers`).
+
+### Phase 3 — Procurement, Spaces, Digital Signed URLs & Events
+- **Procurement, Vendors, Budgets & Serials:** Vendor directory, fiscal budgets, purchase order lifecycle & receiving into catalog stock, and serials/periodicals issue tracking (`/procurement`).
+- **Study Spaces & Equipment Loans:** Study room/seat bookings and library equipment inventory checkout/return (`/spaces`).
+- **Digital Library Signed URLs, Reading Lists & Events:** Short-lived HMAC-signed asset access URLs (`GET /api/v1/assets/:id/signed-url` -> `GET /api/v1/digital/access/:token`), course reading lists, and library events with RSVP & attendance tracking (`/events`).
+
+### Phase 4 — Ecosystem, Security, Standards & Smart Search
+- **RFC 6238 TOTP MFA & OIDC SSO:** Pure `node:crypto` TOTP 2FA (`server/src/utils/totp.js`) with backup codes (`GET/POST /api/v1/auth/mfa/*`), login MFA challenge (`MFA_REQUIRED`), and OIDC SSO provider configuration, authorize URL generation, and signed callback provisioning (`/api/v1/auth/sso/*`, `/api/v1/ecosystem/sso-providers`).
+- **Observability & Telemetry:** In-memory HTTP latency histogram and route counters (`server/src/middleware/metrics.js`), Prometheus 0.0.4 exposition (`GET /api/v1/metrics`), and live telemetry snapshot (`GET /api/v1/ecosystem/telemetry`).
+- **Outbound HMAC-SHA256 Webhooks:** Subscribed webhook endpoints with masked secrets, `X-Librarium-Signature` HMAC-SHA256 signing, test pings, and delivery audit logs (`/api/v1/ecosystem/webhooks*`).
+- **Catalog Standards & 3M SIP2 Kiosk:** Dublin Core XML and MARC21 JSON export/import with deduplication (`/api/v1/ecosystem/catalog/*`) plus a 3M SIP2 kiosk protocol adapter (`93` login, `63` patron info, `17` item info, `11` checkout, `09` checkin with `AY`/`AZ` 4-hex checksums at `POST /api/v1/ecosystem/sip2/message`).
+- **DPDP / GDPR Compliance:** Patron data portability JSON export (`GET /api/v1/compliance/members/:id/export`), PII anonymization with active-loan/unpaid-fine conflict guards (`409 COMPLIANCE_BLOCKED`) and ID card revocation (`POST /api/v1/compliance/members/:id/anonymize`), and compliance request ledger (`/api/v1/compliance/requests`).
+- **Smart Search, OCR ISBN Extraction & Demand Forecasting:** Damerau-Levenshtein typo-tolerant search (`GET /api/v1/ecosystem/search/smart`), raw OCR text ISBN extractor (`POST /api/v1/ecosystem/ocr/isbn-parse`), and 90-day borrow/hold/vote demand forecasting (`GET /api/v1/ecosystem/forecasting/demand`), surfaced in the 5-tab `/ecosystem` workstation.
 
 ---
 
 ## Tech Stack
 
-- **Frontend:** React 19, Vite, React Router DOM, Tailwind CSS v4, Axios, Recharts, Tabler Icons (`react-icons/tb`), `react-qr-code`, `jspdf`, `jspdf-autotable`, `xlsx`, `file-saver`, `sweetalert2`, `react-toastify`
-- **Backend:** Node.js, Express 4, MySQL2 (`mysql2/promise`), `jsonwebtoken`, `bcryptjs`, `multer`, `helmet`, `express-rate-limit`, `zod`, `pino`, `cors`, `dotenv`
-- **Database:** MySQL (InnoDB, `utf8mb4`)
+- **Frontend:** React 19, Vite 8, React Router DOM 7, Tailwind CSS v4, Axios, Recharts, Tabler Icons (`react-icons/tb`), `react-qr-code`, `jspdf`, `jspdf-autotable`, `xlsx`, `file-saver`, `sweetalert2`, `react-toastify`
+- **Backend:** Node.js 20, Express 4, MySQL2 (`mysql2/promise`), `bcryptjs`, `jsonwebtoken`, `multer`, `pdfkit`, `exceljs`, `helmet`, `express-rate-limit`, `zod`, `pino`, `cors`, `dotenv`
+- **Database & Infrastructure:** MySQL 8.0 (`utf8mb4_unicode_ci`), Docker & Docker Compose v2, Nginx 1.27 Alpine, GitHub Actions
 
 ---
 
@@ -38,36 +58,59 @@ Librarium is a full-stack Library Management System built with **React 19 + Vite
 
 ```text
 librarium/
+├── .github/
+│   └── workflows/
+│       └── ci.yml                          # GitHub Actions CI (server tests + client lint/build/UI policy)
 ├── client/
-│   ├── .env.example                    # Frontend env template (VITE_API_URL, VITE_PUBLIC_URL)
+│   ├── Dockerfile                          # Multi-stage Vite build -> Nginx 1.27 Alpine
+│   ├── nginx.conf                          # SPA fallback, gzip, asset caching, /api/ & /uploads/ proxy
 │   ├── index.html
 │   ├── package.json
+│   ├── vite.config.js
 │   └── src/
-│       ├── api/axios.js                # Single Axios instance with JWT & 401 interceptors
-│       ├── assets/
-│       ├── components/                 # Domain & common UI components (books, dashboard, reports, etc.)
-│       ├── context/                    # AuthContext, ThemeContext
-│       ├── hooks/
-│       ├── layouts/                    # MainLayout, ThemeToggle
-│       ├── pages/                      # Login, Dashboard, Books, Members, Borrowings, Fines, Reports, BookPublic, Profile, Settings
-│       ├── routes/                     # AppRoutes, PrivateRoute, AdminRoute
-│       ├── services/                   # API service modules (bookService, memberService, borrowService, etc.)
-│       └── utils/                      # env.js, chartPalette.js, exportPDF.js, exportExcel.js, formatDate.js
+│       ├── api/axios.js                    # Legacy /api & /api/v1 Axios clients with refresh interceptors
+│       ├── components/                     # UI, layout, and domain components
+│       ├── context/                        # AuthContext, ThemeContext
+│       ├── layouts/                        # MainLayout, ThemeToggle
+│       ├── pages/                          # 25 pages including Opac, IdCards, Transfers, Automations, Procurement, Spaces, Events, Audits, Ecosystem
+│       ├── routes/                         # AppRoutes, PrivateRoute, AdminRoute, StudentRoute
+│       ├── services/                       # Domain & phased API clients (phase2Service, phase3Service, phase4Service, etc.)
+│       └── utils/                          # env.js, chartPalette.js, code128.js, exportPDF.js, exportExcel.js, formatDate.js
 ├── server/
+│   ├── Dockerfile                          # Node 20 Alpine runtime (non-root node user, port 5000)
 │   ├── package.json
-│   ├── server.js                       # HTTP server bootstrap & graceful shutdown
-│   └── src/
-│       ├── app.js                      # Express app factory & middleware pipeline
-│       ├── config/                     # db.js, env.js, logger.js
-│       ├── controllers/                # 12 domain controllers
-│       ├── db/
-│       │   ├── migrations/             # 001_initial_schema.sql, 002_seed_defaults.sql
-│       │   ├── migrate.js              # Schema migration & legacy password hash runner
-│       │   └── seed.js                 # Default settings & initial admin seeder
-│       ├── middleware/                 # authenticate.js, authorize.js, validate.js, errorHandler.js
-│       ├── routes/                     # 12 Express routers
-│       ├── services/                   # activityService, notificationService, reportService
-│       └── uploads/                    # Local book cover image uploads
+│   ├── server.js                           # HTTP server bootstrap, automation scheduler & graceful shutdown
+│   ├── src/
+│   │   ├── app.js                          # Express app factory, security middleware & /api + /api/v1 routing
+│   │   ├── config/                         # db.js, env.js, logger.js
+│   │   ├── controllers/                    # Legacy /api/* controllers
+│   │   ├── db/
+│   │   │   ├── migrate.js                  # Migration runner (001–011), Phase 1 backfill & bcrypt upgrade
+│   │   │   ├── seed.js                     # Default settings & initial Admin user seeder
+│   │   │   └── migrations/                 # 001_initial_schema.sql .. 011_seed_phase4.sql
+│   │   ├── docs/
+│   │   │   └── openapi.yaml                # OpenAPI 3.1 specification
+│   │   ├── middleware/                     # authenticate.js, authorize.js, validate.js, errorHandler.js, metrics.js
+│   │   ├── modules/                        # 14 modular /api/v1 domains
+│   │   │   ├── acquisitions/               # Vendors, budgets, purchase orders, serials
+│   │   │   ├── auth/                       # Login, refresh, sessions, MFA/TOTP, OIDC SSO, admin users
+│   │   │   ├── automation/                 # Scheduled jobs, templates, notification preferences
+│   │   │   ├── catalog/                    # Books, copies, covers, public catalog
+│   │   │   ├── circulation/                # Issue, return, renew, holds
+│   │   │   ├── digital/                    # Signed digital assets, reading lists, events
+│   │   │   ├── ecosystem/                  # Telemetry, SSO admin, webhooks, MARC21/DC, SIP2, DPDP, Smart Search/AI
+│   │   │   ├── engagement/                 # Acquisition requests/votes, reviews, audits
+│   │   │   ├── fines/                      # Fines, waivers, payments, allocations
+│   │   │   ├── members/                    # Members, tiers, blocks, Code-128B cards, clearance PDFs
+│   │   │   ├── reports/                    # Aggregated reports & exports
+│   │   │   ├── spaces/                     # Study spaces, bookings, equipment loans
+│   │   │   ├── system/                     # Branches, holidays, audit logs, health probes, notifications, announcements
+│   │   │   └── transfers/                  # Inter-branch copy transfers
+│   │   ├── routes/                         # Legacy /api/* routers & docsRoutes.js
+│   │   ├── services/                       # Shared domain services (activityService, auditService, notificationService, reportService)
+│   │   └── utils/                          # apiResponse.js, code128.js, csvSafe.js, datePolicy.js, isbn.js, totp.js
+│   └── tests/                              # Node.js test runner suites (72+ unit & integration tests)
+├── docker-compose.yml                      # MySQL 8.0 + API + Nginx Web stack
 ├── DESIGN.md
 ├── BACKEND_ARCHITECTURE.md
 └── README.md
@@ -75,19 +118,55 @@ librarium/
 
 ---
 
-## Getting Started
+## Database Migrations (`001`–`011`)
 
-### 1. Clone & Install Dependencies
+Running `npm run migrate` inside `server/` executes all SQL files in `server/src/db/migrations/` in order, runs idempotent Phase 1 schema evolution and backfills, and bcrypt-hashes any legacy plaintext passwords:
+
+| Migration | Scope |
+| :--- | :--- |
+| `001_initial_schema.sql` | Phase 0 core tables (`users`, `books`, `members`, `borrowings`, `settings`, `activities`, `notifications`) |
+| `002_seed_defaults.sql` | Default institutional `settings` row |
+| `003_phase1_core_ils.sql` | Branches, membership tiers, RBAC (`roles`, `permissions`, `role_permissions`, `user_roles`), `refresh_tokens`, `book_copies`, `holidays`, `reservations`, `fines`, `payments`, `payment_allocations`, `audit_logs`, `acquisition_requests`, `acquisition_votes`, `book_reviews`, `announcements`, `inventory_audits`, `inventory_audit_scans` |
+| `004_seed_phase1.sql` | Default branch, membership tiers, RBAC roles & permission grants |
+| `005_member_cards.sql` | `member_cards` table for Code-128B patron card barcodes & revocation |
+| `006_phase2_automation_multibranch.sql` | `interlibrary_transfers`, `notification_templates`, `notification_preferences`, `scheduled_jobs_log` |
+| `007_seed_phase2.sql` | Default Phase 2 notification templates |
+| `008_phase3_acquisitions_spaces_digital.sql` | `vendors`, `budgets`, `purchase_orders`, `purchase_order_items`, `serial_subscriptions`, `serial_issues`, `study_spaces`, `space_bookings`, `equipment_items`, `equipment_loans`, `digital_assets`, `reading_lists`, `reading_list_items`, `library_events`, `event_registrations` |
+| `009_seed_phase3.sql` | Sample study spaces, equipment, reading lists, and library events |
+| `010_phase4_ecosystem_compliance.sql` | `user_mfa_secrets`, `sso_providers`, `outbound_webhooks`, `webhook_deliveries`, `compliance_requests`, `ai_search_logs` |
+| `011_seed_phase4.sql` | Default inactive `CAMPUS-OIDC` provider and `SIEM Audit Forwarder` webhook |
+
+---
+
+## Running with Docker Compose
+
+Start the full stack (MySQL 8.0, Express API with automatic migrations, and Nginx-served React frontend):
 
 ```bash
-git clone https://github.com/yourusername/librarium.git
-cd librarium
+docker compose up --build -d
+```
 
-cd server
-npm install
+- **Web UI (Nginx):** `http://localhost:8080` (proxies `/api/` and `/uploads/` to `api:5000`)
+- **API Server:** `http://localhost:5000` (health readiness probe at `GET /api/v1/health/ready`, OpenAPI Explorer at `/api/v1/docs`)
+- **MySQL 8.0:** persistent named volume `librarium_mysql_data`, database `librarium`
 
-cd ../client
-npm install
+To seed the initial `Admin` user inside the running stack:
+
+```bash
+docker compose exec api node src/db/seed.js
+```
+
+Override defaults (`JWT_SECRET`, `DB_USER`, `DB_PASSWORD`, `MYSQL_ROOT_PASSWORD`, `CORS_ORIGINS`, `VITE_PUBLIC_URL`) via environment variables or a root `.env` file before running `docker compose up`.
+
+---
+
+## Local Development Setup
+
+### 1. Install Dependencies
+
+```bash
+cd server && npm ci
+cd ../client && npm ci
 ```
 
 ### 2. Configure Environment Variables
@@ -104,50 +183,35 @@ JWT_SECRET=your_long_random_jwt_secret
 CORS_ORIGINS=http://localhost:5173
 ```
 
-Create `client/.env` from [`client/.env.example`](./client/.env.example):
-
-```bash
-cp client/.env.example client/.env
-```
+Optionally create `client/.env` for local Vite development:
 
 ```env
 VITE_API_URL=http://localhost:5000/api
-# VITE_PUBLIC_URL=http://localhost:5173
+VITE_PUBLIC_URL=http://localhost:5173
 ```
 
-### 3. Bootstrap the MySQL Database
-
-Ensure your MySQL database (`DB_NAME`, e.g., `librarium`) exists, then run migrations and seed defaults from `server/`:
+### 3. Migrate, Seed & Run
 
 ```bash
+# Run migrations 001-011 and seed default Admin + settings
 cd server
 npm run migrate
 npm run seed
-```
-
-- `npm run migrate` executes `src/db/migrations/001_initial_schema.sql` and `002_seed_defaults.sql`, and bcrypt-hashes any legacy plaintext passwords in `users`.
-- `npm run seed` ensures the default `settings` row and an initial `Admin` user exist.
-
-### 4. Run the Application
-
-**Backend (`http://localhost:5000`):**
-
-```bash
-cd server
 npm run dev
-```
 
-**Frontend (`http://localhost:5173`):**
-
-```bash
+# In a separate terminal, start Vite dev server
 cd client
 npm run dev
 ```
 
-### 5. Verification & Build Scripts
+---
+
+## Testing, Verification & CI
+
+### Local Verification
 
 ```bash
-# Backend tests
+# Backend unit & integration suites (72+ tests across 10 files)
 cd server
 npm test
 
@@ -157,110 +221,12 @@ npm run lint
 npm run build
 ```
 
----
+### GitHub Actions CI
 
-## Database Schema (7 MySQL Tables)
+[`.github/workflows/ci.yml`](./.github/workflows/ci.yml) runs on every `push` and `pull_request` to `main` and `master`:
 
-| Table | Purpose & Key Columns |
-| :--- | :--- |
-| `users` | Staff/patron login accounts (`id`, `full_name`, `email`, `password`, `phone`, `role`) |
-| `books` | Catalog holdings (`id`, `title`, `author`, `category`, `isbn`, `quantity`, `available`, `published_year`, `image`) |
-| `members` | Registered library patrons (`id`, `full_name`, `email`, `phone`, `address`, `membership_type`, `join_date`) |
-| `borrowings` | Circulation ledger (`id`, `member_id`, `book_id`, `issue_date`, `due_date`, `return_date`, `status`, `fine`, `fine_paid`) |
-| `settings` | Institutional profile & circulation policy (`id`, `library_name`, `library_email`, `library_phone`, `library_address`, `borrow_days`, `fine_per_day`, `max_books`) |
-| `activities` | Recent system activity log (`id`, `title`, `message`, `type`, `created_at`) |
-| `notifications` | System notifications (`id`, `title`, `message`, `type`, `is_read`, `created_at`) |
-
----
-
-## Implemented API Endpoints
-
-All `/api/*` endpoints (except public health, auth login/register, and public single-book lookup) require a valid `Authorization: Bearer <token>` JWT. Admin-only mutations enforce `role === "Admin"`.
-
-### System & Static Assets
-
-| Method | Path | Access | Description |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/` | Public | API status message |
-| `GET` | `/api/health` | Public | Database connectivity health check |
-| `GET` | `/uploads/:filename` | Public | Static uploaded book cover images |
-
-### Authentication (`/api/auth`)
-
-| Method | Endpoint | Access | Description |
-| :--- | :--- | :--- | :--- |
-| `POST` | `/api/auth/login` | Public | Authenticate user and return JWT + user profile |
-| `POST` | `/api/auth/register` | Public | Register a new `Student` account |
-
-### Books (`/api/books`)
-
-| Method | Endpoint | Access | Description |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/books` | Authenticated | List all catalog books |
-| `GET` | `/api/books/:id` | Public | Fetch single book record (powers `/book/:id` QR page) |
-| `POST` | `/api/books` | Admin | Create book with optional cover image upload (`multipart/form-data`) |
-| `PUT` | `/api/books/:id` | Admin | Update book details and optional cover image |
-| `DELETE` | `/api/books/:id` | Admin | Delete book (blocked if referenced by borrowing records) |
-
-### Members (`/api/members`)
-
-| Method | Endpoint | Access | Description |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/members` | Authenticated | List all library members |
-| `GET` | `/api/members/:id` | Authenticated | Fetch single member |
-| `POST` | `/api/members` | Admin | Add a new member |
-| `PUT` | `/api/members/:id` | Admin | Update member details |
-| `DELETE` | `/api/members/:id` | Admin | Delete member (blocked if active loans or unpaid fines exist) |
-
-### Borrowings (`/api/borrowings`)
-
-| Method | Endpoint | Access | Description |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/borrowings` | Authenticated | List circulation records with member & book details |
-| `POST` | `/api/borrowings/issue` | Admin | Issue a book transactionally using `settings` limits & loan period |
-| `PUT` | `/api/borrowings/return/:id` | Admin | Return a borrowed book, restore stock, and freeze any overdue fine |
-
-### Fines (`/api/fines`)
-
-| Method | Endpoint | Access | Description |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/fines` | Authenticated | Read fine ledger (computes accrued fine for active overdue loans; preserves frozen returned/paid fines) |
-| `PUT` | `/api/fines/pay/:id` | Admin | Mark fine as paid |
-
-### Dashboard, Reports & Search
-
-| Method | Endpoint | Access | Description |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/dashboard` | Authenticated | Dashboard summary metrics, chart data, and recent records |
-| `GET` | `/api/reports` | Authenticated | Aggregated borrowing, book, and member report payload |
-| `GET` | `/api/search?q=` | Authenticated | Global keyword search across books, members, and borrowings |
-
-### Profile, Settings, Activity & Notifications
-
-| Method | Endpoint | Access | Description |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/profile` | Authenticated | Get current user's profile |
-| `PUT` | `/api/profile` | Authenticated | Update current user's profile |
-| `GET` | `/api/settings` | Authenticated | Read library info & circulation policy |
-| `PUT` | `/api/settings` | Admin | Update library info & circulation policy |
-| `GET` | `/api/activity` | Authenticated | List recent activity log entries |
-| `POST` | `/api/activity` | Admin | Record an activity entry |
-| `DELETE` | `/api/activity` | Admin | Clear activity log |
-| `GET` | `/api/notifications` | Authenticated | List notifications |
-| `POST` | `/api/notifications` | Admin | Create notification |
-| `PUT` | `/api/notifications/:id/read` | Authenticated | Mark notification as read |
-| `PUT` | `/api/notifications/read/all` | Authenticated | Mark all notifications as read |
-| `DELETE` | `/api/notifications/:id` | Admin | Delete a notification |
-| `DELETE` | `/api/notifications` | Admin | Clear all notifications |
-
----
-
-## Frontend Routes
-
-- `/` — Sign-in page
-- `/book/:id` — Public QR-accessible book holding page
-- `/dashboard`, `/books`, `/members`, `/borrowings`, `/fines`, `/reports`, `/profile`, `/settings` — Authenticated application views
-- `/add-book`, `/books/edit/:id`, `/add-member`, `/members/edit/:id`, `/issue-book` — Admin management views
+1. **`server-test`** (Node 20, `working-directory: server`): installs dependencies with `npm ci` and runs `npm test` across `server/tests/*.test.js`.
+2. **`client-build`** (Node 20, `working-directory: client`): runs `npm ci`, `npm run lint`, `npm run build`, and enforces zero banned UI patterns from `DESIGN.md` Section 10 (`lucide-react`, `rounded-full`/`2xl`/`3xl`, `bg-gradient-to-`, purple/indigo/violet/pink classes & hex values).
 
 ---
 
