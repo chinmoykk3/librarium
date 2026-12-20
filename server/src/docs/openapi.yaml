@@ -163,6 +163,150 @@ paths:
           description: "Session revoked"
         "404":
           description: "Session not found"
+  /auth/mfa/status:
+    get:
+      tags: ["Auth"]
+      summary: "Get TOTP MFA enrollment status for authenticated user"
+      responses:
+        "200":
+          description: "MFA status with enabled flag and verified_at timestamp"
+        "401":
+          description: "Unauthorized"
+  /auth/mfa/setup:
+    post:
+      tags: ["Auth"]
+      summary: "Initialize TOTP MFA setup with Base32 secret, otpauth URI, and backup codes"
+      responses:
+        "200":
+          description: "Returns Base32 secret, otpauth_uri, and one-time backup_codes"
+        "401":
+          description: "Unauthorized"
+  /auth/mfa/verify:
+    post:
+      tags: ["Auth"]
+      summary: "Verify a TOTP code and enable MFA for the authenticated user"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              required: ["code"]
+              properties:
+                code:
+                  type: "string"
+      responses:
+        "200":
+          description: "MFA enabled with verified_at timestamp"
+        "400":
+          description: "MFA setup missing or invalid verification code"
+        "401":
+          description: "Unauthorized or invalid MFA verification code"
+  /auth/mfa/disable:
+    post:
+      tags: ["Auth"]
+      summary: "Disable TOTP MFA using a valid TOTP or backup code"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              required: ["code"]
+              properties:
+                code:
+                  type: "string"
+      responses:
+        "200":
+          description: "MFA disabled"
+        "400":
+          description: "MFA not enabled or invalid verification code"
+        "401":
+          description: "Unauthorized or invalid MFA verification code"
+  /auth/sso/providers:
+    get:
+      tags: ["Auth"]
+      summary: "List active institutional OIDC SSO providers"
+      security: []
+      responses:
+        "200":
+          description: "List of active OIDC SSO providers"
+  /auth/sso/{code}/authorize:
+    get:
+      tags: ["Auth"]
+      summary: "Build OIDC authorization URL and signed state for an active SSO provider"
+      security: []
+      parameters:
+        - name: "code"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+        - name: "redirect_uri"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            format: "uri"
+      responses:
+        "200":
+          description: "Provider summary, authorize_url, and signed state"
+        "404":
+          description: "SSO provider not found or inactive"
+  /auth/sso/{code}/callback:
+    post:
+      tags: ["Auth"]
+      summary: "Process OIDC SSO callback claims, provision patron if needed, and issue JWT + refresh cookie"
+      security: []
+      parameters:
+        - name: "code"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              properties:
+                email:
+                  type: "string"
+                  format: "email"
+                full_name:
+                  type: "string"
+                sub:
+                  type: "string"
+                state:
+                  type: "string"
+                signature:
+                  type: "string"
+                id_token_claims:
+                  type: "object"
+                  properties:
+                    email:
+                      type: "string"
+                      format: "email"
+                    name:
+                      type: "string"
+                    full_name:
+                      type: "string"
+                    sub:
+                      type: "string"
+                    iss:
+                      type: "string"
+                    aud:
+                      oneOf:
+                        - type: "string"
+                        - type: "array"
+                          items:
+                            type: "string"
+      responses:
+        "200":
+          description: "Returns access JWT, provider info, auto_provisioned flag, and sets HttpOnly librarium_rt cookie"
+        "401":
+          description: "Invalid SSO claims, state, or callback signature"
   /opac/books:
     get:
       tags: ["OPAC"]
