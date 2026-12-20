@@ -5,12 +5,20 @@ const db = require("../../config/db");
 const logger = require("../../config/logger");
 const { AppError } = require("../../middleware/errorHandler");
 const { getPermissionsForRole } = require("../../middleware/authorize");
+const totp = require("../../utils/totp");
 
 const BCRYPT_ROUNDS = 12;
 const REFRESH_COOKIE_NAME = "librarium_rt";
 const CROCKFORD_BASE32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const MAX_FAILED_LOGINS = 5;
 const LOCK_DURATION_MINUTES = 15;
+const MFA_BACKUP_CODE_COUNT = 8;
+const SSO_STATE_TTL_MS = 10 * 60 * 1000;
+const SAFE_SSO_PROVISION_ROLES = new Map([
+  ["student", "Student"],
+  ["faculty", "FACULTY"],
+  ["public", "PUBLIC"],
+]);
 
 function loadAuditService() {
   let resolved;
@@ -245,7 +253,7 @@ async function createRefreshTokenSession({ userId, familyId, userAgent, ip, conn
   };
 }
 
-async function login({ email, password, userAgent, ip, requestId }) {
+async function login({ email, password, totp_code, mfa_code, userAgent, ip, requestId }) {
   const [rows] = await db.query("SELECT * FROM users WHERE email = ?", [email]);
 
   if (!rows || rows.length === 0) {
@@ -284,6 +292,56 @@ async function login({ email, password, userAgent, ip, requestId }) {
     throw new AppError("Invalid email or password", 401, {
       code: "INVALID_CREDENTIALS",
     });
+  }
+
+  let mfaRow = null;
+  try {
+    const [mfaRows] = await db.query(
+      "SELECT * FROM user_mfa_secrets WHERE user_id = ? LIMIT 1",
+      [user.id]
+    );
+    mfaRow = mfaRows && mfaRows.length > 0 ? mfaRows[0] : null;
+  } catch (err) {
+    if (
+      !err ||
+      (err.code !== "ER_NO_SUCH_TABLE" && err.code !== "ER_BAD_FIELD_ERROR")
+    ) {
+      throw err;
+    }
+  }
+
+  if (mfaRow && Number(mfaRow.is_enabled) === 1) {
+    const providedCode =
+      typeof totp_code === "string" && totp_code.trim()
+        ? totp_code.trim()
+        : typeof mfa_code === "string" && mfa_code.trim()
+        ? mfa_code.trim()
+        : "";
+
+    if (!providedCode) {
+      throw new AppError("MFA verification code required", 401, {
+        code: "MFA_REQUIRED",
+      });
+    }
+
+    const totpValid = totp.verifyTotpToken(mfaRow.secret_base32, providedCode);
+    let backupResult = null;
+    if (!totpValid) {
+      backupResult = consumeBackupCode(mfaRow.backup_codes_json, providedCode);
+    }
+
+    if (!totpValid && !backupResult?.matched) {
+      throw new AppError("Invalid MFA verification code", 401, {
+        code: "INVALID_MFA_CODE",
+      });
+    }
+
+    if (backupResult?.matched) {
+      await db.query(
+        "UPDATE user_mfa_secrets SET backup_codes_json = ? WHERE user_id = ?",
+        [JSON.stringify(backupResult.remaining), user.id]
+      );
+    }
   }
 
   await safeResetLoginCounters(user.id);
@@ -899,6 +957,719 @@ async function updateUserRole(userId, role, actor = {}) {
   return after;
 }
 
+// ---------- Multi-Factor Authentication (TOTP MFA) ----------
+
+function normalizeBackupCode(code) {
+  return String(code || "")
+    .trim()
+    .toUpperCase()
+    .replace(/[\s-]+/g, "");
+}
+
+function generateBackupCodes(count = MFA_BACKUP_CODE_COUNT) {
+  const plaintextCodes = [];
+  const hashedCodes = [];
+  for (let i = 0; i < count; i += 1) {
+    const raw = crypto.randomBytes(4).toString("hex").toUpperCase();
+    const formatted = `${raw.slice(0, 4)}-${raw.slice(4, 8)}`;
+    plaintextCodes.push(formatted);
+    hashedCodes.push(hashToken(normalizeBackupCode(formatted)));
+  }
+  return { plaintextCodes, hashedCodes };
+}
+
+function parseBackupCodesJson(raw) {
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw === "string" && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+function safeTimingEqualStrings(a, b) {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  const bufA = Buffer.from(a, "utf8");
+  const bufB = Buffer.from(b, "utf8");
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function consumeBackupCode(backupCodesJson, providedCode) {
+  const normalized = normalizeBackupCode(providedCode);
+  const existing = parseBackupCodesJson(backupCodesJson);
+  if (!normalized || existing.length === 0) {
+    return { matched: false, remaining: existing };
+  }
+
+  const candidateHash = hashToken(normalized);
+  let matched = false;
+  const remaining = [];
+
+  for (const entry of existing) {
+    const entryStr = String(entry || "");
+    const matchesEntry =
+      safeTimingEqualStrings(entryStr, candidateHash) ||
+      safeTimingEqualStrings(normalizeBackupCode(entryStr), normalized);
+
+    if (!matched && matchesEntry) {
+      matched = true;
+      continue;
+    }
+    remaining.push(entry);
+  }
+
+  return { matched, remaining };
+}
+
+async function getMfaStatus(userId) {
+  const [rows] = await db.query(
+    "SELECT is_enabled, verified_at FROM user_mfa_secrets WHERE user_id = ? LIMIT 1",
+    [userId]
+  );
+
+  if (!rows || rows.length === 0) {
+    return { enabled: false, verified_at: null };
+  }
+
+  return {
+    enabled: Boolean(Number(rows[0].is_enabled) === 1),
+    verified_at: rows[0].verified_at || null,
+  };
+}
+
+async function setupMfa({ userId, userRole, ip, requestId } = {}) {
+  const [userRows] = await db.query(
+    "SELECT id, email, full_name FROM users WHERE id = ? LIMIT 1",
+    [userId]
+  );
+  const accountName =
+    userRows && userRows[0]?.email
+      ? userRows[0].email
+      : `user-${userId}@librarium.local`;
+
+  const secret = totp.generateBase32Secret(20);
+  const { plaintextCodes, hashedCodes } = generateBackupCodes();
+  const issuer = process.env.MFA_ISSUER || "Librarium";
+  const otpauthUri = totp.buildOtpAuthUri({
+    secret,
+    accountName,
+    issuer,
+  });
+
+  await db.query(
+    `INSERT INTO user_mfa_secrets (user_id, secret_base32, is_enabled, backup_codes_json, verified_at)
+     VALUES (?, ?, 0, ?, NULL)
+     ON DUPLICATE KEY UPDATE
+       secret_base32 = VALUES(secret_base32),
+       is_enabled = 0,
+       backup_codes_json = VALUES(backup_codes_json),
+       verified_at = NULL`,
+    [userId, secret, JSON.stringify(hashedCodes)]
+  );
+
+  await safeRecordAudit({
+    actor_user_id: userId,
+    actor_role: userRole || null,
+    action: "MFA_SETUP_INITIATED",
+    entity_type: "user_mfa_secrets",
+    entity_id: String(userId),
+    ip_address: encodeIp(ip),
+    request_id: requestId || null,
+  });
+
+  return {
+    secret,
+    otpauth_uri: otpauthUri,
+    backup_codes: plaintextCodes,
+  };
+}
+
+async function verifyMfa({ userId, userRole, code, ip, requestId } = {}) {
+  const [rows] = await db.query(
+    "SELECT * FROM user_mfa_secrets WHERE user_id = ? LIMIT 1",
+    [userId]
+  );
+
+  if (!rows || rows.length === 0) {
+    throw new AppError(
+      "MFA setup not found. Initialize MFA setup first.",
+      400,
+      { code: "MFA_NOT_CONFIGURED" }
+    );
+  }
+
+  const mfaRow = rows[0];
+  if (!totp.verifyTotpToken(mfaRow.secret_base32, code)) {
+    throw new AppError("Invalid MFA verification code", 400, {
+      code: "INVALID_MFA_CODE",
+    });
+  }
+
+  await db.query(
+    "UPDATE user_mfa_secrets SET is_enabled = 1, verified_at = NOW() WHERE user_id = ?",
+    [userId]
+  );
+
+  const [updatedRows] = await db.query(
+    "SELECT verified_at FROM user_mfa_secrets WHERE user_id = ? LIMIT 1",
+    [userId]
+  );
+  const verifiedAt = updatedRows?.[0]?.verified_at || new Date();
+
+  await safeRecordAudit({
+    actor_user_id: userId,
+    actor_role: userRole || null,
+    action: "MFA_ENABLED",
+    entity_type: "user_mfa_secrets",
+    entity_id: String(userId),
+    ip_address: encodeIp(ip),
+    request_id: requestId || null,
+  });
+
+  return {
+    enabled: true,
+    verified_at: verifiedAt,
+  };
+}
+
+async function disableMfa({ userId, userRole, code, ip, requestId } = {}) {
+  const [rows] = await db.query(
+    "SELECT * FROM user_mfa_secrets WHERE user_id = ? LIMIT 1",
+    [userId]
+  );
+
+  if (!rows || rows.length === 0 || Number(rows[0].is_enabled) !== 1) {
+    throw new AppError("MFA is not enabled for this account", 400, {
+      code: "MFA_NOT_ENABLED",
+    });
+  }
+
+  const mfaRow = rows[0];
+  const totpValid = totp.verifyTotpToken(mfaRow.secret_base32, code);
+  let backupResult = null;
+  if (!totpValid) {
+    backupResult = consumeBackupCode(mfaRow.backup_codes_json, code);
+  }
+
+  if (!totpValid && !backupResult?.matched) {
+    throw new AppError("Invalid MFA verification code", 400, {
+      code: "INVALID_MFA_CODE",
+    });
+  }
+
+  if (backupResult?.matched) {
+    await db.query(
+      "UPDATE user_mfa_secrets SET is_enabled = 0, backup_codes_json = ? WHERE user_id = ?",
+      [JSON.stringify(backupResult.remaining), userId]
+    );
+  } else {
+    await db.query(
+      "UPDATE user_mfa_secrets SET is_enabled = 0 WHERE user_id = ?",
+      [userId]
+    );
+  }
+
+  await safeRecordAudit({
+    actor_user_id: userId,
+    actor_role: userRole || null,
+    action: "MFA_DISABLED",
+    entity_type: "user_mfa_secrets",
+    entity_id: String(userId),
+    ip_address: encodeIp(ip),
+    request_id: requestId || null,
+  });
+
+  return { enabled: false };
+}
+
+// ---------- OIDC / SSO Authentication ----------
+
+function getSsoStateSecret() {
+  return process.env.SSO_STATE_SECRET || getAccessSecret();
+}
+
+function signSsoState(providerCode) {
+  const payload = {
+    code: String(providerCode).toUpperCase(),
+    nonce: crypto.randomBytes(16).toString("hex"),
+    iat: Date.now(),
+  };
+  const encoded = Buffer.from(JSON.stringify(payload), "utf8").toString(
+    "base64url"
+  );
+  const sig = crypto
+    .createHmac("sha256", getSsoStateSecret())
+    .update(encoded)
+    .digest("base64url");
+  return `${encoded}.${sig}`;
+}
+
+function verifySsoState(stateToken, expectedCode) {
+  if (typeof stateToken !== "string" || !stateToken.includes(".")) {
+    throw new AppError("Invalid SSO state token", 401, {
+      code: "INVALID_SSO_STATE",
+    });
+  }
+  const parts = stateToken.split(".");
+  if (parts.length !== 2 || !parts[0] || !parts[1]) {
+    throw new AppError("Invalid SSO state token", 401, {
+      code: "INVALID_SSO_STATE",
+    });
+  }
+
+  const [encoded, providedSig] = parts;
+  const expectedSig = crypto
+    .createHmac("sha256", getSsoStateSecret())
+    .update(encoded)
+    .digest("base64url");
+
+  if (!safeTimingEqualStrings(providedSig, expectedSig)) {
+    throw new AppError("Invalid SSO state signature", 401, {
+      code: "INVALID_SSO_STATE",
+    });
+  }
+
+  let payload;
+  try {
+    payload = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
+  } catch {
+    throw new AppError("Malformed SSO state payload", 401, {
+      code: "INVALID_SSO_STATE",
+    });
+  }
+
+  const ageMs = Date.now() - Number(payload.iat || 0);
+  if (
+    String(payload.code || "").toUpperCase() !==
+      String(expectedCode || "").toUpperCase() ||
+    !Number.isFinite(ageMs) ||
+    ageMs > SSO_STATE_TTL_MS ||
+    ageMs < -60000
+  ) {
+    throw new AppError("SSO state expired or mismatched provider", 401, {
+      code: "INVALID_SSO_STATE",
+    });
+  }
+
+  return payload;
+}
+
+function verifySsoCallbackSignature(signature, providerCode, email, sub) {
+  const rawSig = String(signature || "").trim();
+  const normalizedSig = rawSig.startsWith("sha256=")
+    ? rawSig.slice(7)
+    : rawSig;
+  const expected = crypto
+    .createHmac("sha256", getSsoStateSecret())
+    .update(
+      `${String(providerCode).toUpperCase()}:${email}:${String(sub || "")}`
+    )
+    .digest("hex");
+
+  if (!safeTimingEqualStrings(normalizedSig.toLowerCase(), expected)) {
+    throw new AppError("Invalid SSO callback signature", 401, {
+      code: "INVALID_SSO_SIGNATURE",
+    });
+  }
+}
+
+function sanitizeSsoProvider(row) {
+  return {
+    id: row.id,
+    code: row.code,
+    name: row.name,
+    issuer_url: row.issuer_url,
+    client_id: row.client_id,
+    authorization_endpoint: row.authorization_endpoint,
+    token_endpoint: row.token_endpoint,
+    jwks_uri: row.jwks_uri || null,
+    auto_provision_role: row.auto_provision_role || "Student",
+    is_active: Boolean(Number(row.is_active) === 1),
+    created_at: row.created_at || null,
+  };
+}
+
+function resolveSafeSsoRole(autoProvisionRole) {
+  const key = String(autoProvisionRole || "").trim().toLowerCase();
+  return SAFE_SSO_PROVISION_ROLES.get(key) || "Student";
+}
+
+async function listActiveSsoProviders() {
+  const [rows] = await db.query(
+    `SELECT id, code, name, issuer_url, client_id, authorization_endpoint,
+            token_endpoint, jwks_uri, auto_provision_role, is_active, created_at
+     FROM sso_providers
+     WHERE is_active = 1
+     ORDER BY id ASC`
+  );
+  return (rows || []).map(sanitizeSsoProvider);
+}
+
+async function getSsoAuthorizeUrl({ code, redirectUri } = {}) {
+  const [rows] = await db.query(
+    `SELECT id, code, name, issuer_url, client_id, authorization_endpoint,
+            token_endpoint, jwks_uri, auto_provision_role, is_active, created_at
+     FROM sso_providers
+     WHERE UPPER(code) = UPPER(?) AND is_active = 1
+     LIMIT 1`,
+    [String(code || "").trim()]
+  );
+
+  if (!rows || rows.length === 0) {
+    throw new AppError("SSO provider not found or inactive", 404, {
+      code: "SSO_PROVIDER_NOT_FOUND",
+    });
+  }
+
+  const provider = rows[0];
+  const state = signSsoState(provider.code);
+  let authorizeUrl;
+  try {
+    const url = new URL(provider.authorization_endpoint);
+    url.searchParams.set("client_id", provider.client_id);
+    url.searchParams.set("response_type", "code");
+    url.searchParams.set("scope", "openid profile email");
+    url.searchParams.set("state", state);
+    if (redirectUri) {
+      url.searchParams.set("redirect_uri", String(redirectUri));
+    }
+    authorizeUrl = url.toString();
+  } catch {
+    const sep = provider.authorization_endpoint.includes("?") ? "&" : "?";
+    const params = new URLSearchParams({
+      client_id: provider.client_id,
+      response_type: "code",
+      scope: "openid profile email",
+      state,
+    });
+    if (redirectUri) {
+      params.set("redirect_uri", String(redirectUri));
+    }
+    authorizeUrl = `${provider.authorization_endpoint}${sep}${params.toString()}`;
+  }
+
+  return {
+    provider: sanitizeSsoProvider(provider),
+    authorize_url: authorizeUrl,
+    state,
+  };
+}
+
+async function ensureMemberForSsoUser({ userId, fullName, email, role }) {
+  try {
+    let memberRows;
+    try {
+      [memberRows] = await db.query(
+        "SELECT id, user_id FROM members WHERE user_id = ? OR email = ? LIMIT 1",
+        [userId, email]
+      );
+    } catch (err) {
+      if (err && err.code === "ER_BAD_FIELD_ERROR") {
+        [memberRows] = await db.query(
+          "SELECT id FROM members WHERE email = ? LIMIT 1",
+          [email]
+        );
+      } else {
+        throw err;
+      }
+    }
+
+    if (memberRows && memberRows.length > 0) {
+      const existing = memberRows[0];
+      if (userId && (existing.user_id === null || existing.user_id === undefined)) {
+        try {
+          await db.query(
+            "UPDATE members SET user_id = ? WHERE id = ? AND user_id IS NULL",
+            [userId, existing.id]
+          );
+        } catch (err) {
+          if (!err || err.code !== "ER_BAD_FIELD_ERROR") throw err;
+        }
+      }
+      return existing.id;
+    }
+
+    const upperRole = String(role || "").trim().toUpperCase();
+    const membershipType =
+      upperRole === "FACULTY"
+        ? "Faculty"
+        : upperRole === "PUBLIC"
+        ? "Public"
+        : "Student";
+
+    let tierId = null;
+    try {
+      const tierCode =
+        upperRole === "FACULTY"
+          ? "FACULTY"
+          : upperRole === "PUBLIC"
+          ? "PUBLIC"
+          : "STUDENT";
+      const [tierRows] = await db.query(
+        "SELECT id FROM membership_tiers WHERE code IN (?, 'STANDARD') ORDER BY (code = ?) DESC LIMIT 1",
+        [tierCode, tierCode]
+      );
+      tierId = tierRows?.[0]?.id || null;
+    } catch (err) {
+      if (!err || err.code !== "ER_NO_SUCH_TABLE") throw err;
+    }
+
+    const publicId = generateUlid();
+    const year = new Date().getUTCFullYear();
+    const suffix = userId
+      ? String(userId).padStart(5, "0")
+      : String(crypto.randomInt(10000, 99999));
+    const memberCode = `LIB-${year}-${suffix}`;
+    const joinDate = new Date().toISOString().slice(0, 10);
+
+    try {
+      const [res] = await db.query(
+        `INSERT INTO members
+         (public_id, member_code, user_id, home_branch_id, tier_id, full_name, email, membership_type, join_date, status)
+         VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, 'ACTIVE')`,
+        [
+          publicId,
+          memberCode,
+          userId,
+          tierId,
+          fullName,
+          email,
+          membershipType,
+          joinDate,
+        ]
+      );
+      return res?.insertId || null;
+    } catch (err) {
+      if (err && err.code === "ER_BAD_FIELD_ERROR") {
+        const [res] = await db.query(
+          `INSERT INTO members (full_name, email, membership_type, join_date)
+           VALUES (?, ?, ?, ?)`,
+          [fullName, email, membershipType, joinDate]
+        );
+        return res?.insertId || null;
+      }
+      throw err;
+    }
+  } catch (err) {
+    if (
+      err &&
+      (err.code === "ER_NO_SUCH_TABLE" || err.code === "ER_BAD_FIELD_ERROR")
+    ) {
+      return null;
+    }
+    logger.warn({ err, email }, "SSO member provisioning skipped");
+    return null;
+  }
+}
+
+async function ssoCallback({
+  code,
+  email,
+  full_name,
+  sub,
+  id_token_claims,
+  state,
+  signature,
+  userAgent,
+  ip,
+  requestId,
+} = {}) {
+  const [providerRows] = await db.query(
+    `SELECT * FROM sso_providers
+     WHERE UPPER(code) = UPPER(?) AND is_active = 1
+     LIMIT 1`,
+    [String(code || "").trim()]
+  );
+
+  if (!providerRows || providerRows.length === 0) {
+    throw new AppError("SSO provider not found or inactive", 404, {
+      code: "SSO_PROVIDER_NOT_FOUND",
+    });
+  }
+
+  const provider = providerRows[0];
+  const claims =
+    id_token_claims && typeof id_token_claims === "object"
+      ? id_token_claims
+      : {};
+
+  const resolvedEmail = String(email || claims.email || "")
+    .trim()
+    .toLowerCase();
+  if (!resolvedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(resolvedEmail)) {
+    throw new AppError("Valid email claim is required for SSO callback", 400, {
+      code: "VALIDATION_ERROR",
+    });
+  }
+
+  const resolvedSub = String(sub || claims.sub || "").trim();
+  const resolvedName =
+    String(full_name || claims.name || claims.full_name || "").trim() ||
+    resolvedEmail.split("@")[0];
+
+  if (claims.iss) {
+    const normalizedClaimIss = String(claims.iss).trim().replace(/\/+$/, "");
+    const normalizedProviderIss = String(provider.issuer_url || "")
+      .trim()
+      .replace(/\/+$/, "");
+    if (normalizedClaimIss !== normalizedProviderIss) {
+      throw new AppError("SSO token issuer mismatch", 401, {
+        code: "INVALID_SSO_CLAIMS",
+      });
+    }
+  }
+
+  if (claims.aud !== undefined && claims.aud !== null) {
+    const audList = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+    if (!audList.map(String).includes(String(provider.client_id))) {
+      throw new AppError("SSO token audience mismatch", 401, {
+        code: "INVALID_SSO_CLAIMS",
+      });
+    }
+  }
+
+  if (state) {
+    verifySsoState(state, provider.code);
+  }
+
+  if (signature) {
+    verifySsoCallbackSignature(
+      signature,
+      provider.code,
+      resolvedEmail,
+      resolvedSub
+    );
+  }
+
+  const allowClaimsCallback =
+    process.env.SSO_ALLOW_CLAIMS_CALLBACK === "true" ||
+    process.env.NODE_ENV !== "production";
+
+  if (!signature && !allowClaimsCallback) {
+    throw new AppError(
+      "Direct SSO claims callback is disabled in production",
+      403,
+      { code: "SSO_CALLBACK_DISABLED" }
+    );
+  }
+
+  const [existingUsers] = await db.query(
+    "SELECT * FROM users WHERE email = ? LIMIT 1",
+    [resolvedEmail]
+  );
+
+  let user;
+  let autoProvisioned = false;
+
+  if (existingUsers && existingUsers.length > 0) {
+    user = existingUsers[0];
+    if (user.status === "DISABLED") {
+      throw new AppError("Account is disabled", 403, {
+        code: "ACCOUNT_DISABLED",
+      });
+    }
+    if (
+      user.status === "LOCKED" ||
+      (user.locked_until && new Date(user.locked_until) > new Date())
+    ) {
+      throw new AppError("Account is temporarily locked. Try again later.", 423, {
+        code: "ACCOUNT_LOCKED",
+      });
+    }
+  } else {
+    const safeRole = resolveSafeSsoRole(provider.auto_provision_role);
+    const randomPassHash = await bcrypt.hash(
+      crypto.randomBytes(32).toString("hex"),
+      BCRYPT_ROUNDS
+    );
+    const publicId = generateUlid();
+
+    let insertResult;
+    try {
+      [insertResult] = await db.query(
+        `INSERT INTO users (public_id, full_name, email, password, phone, role, status)
+         VALUES (?, ?, ?, ?, NULL, ?, 'ACTIVE')`,
+        [publicId, resolvedName, resolvedEmail, randomPassHash, safeRole]
+      );
+    } catch (err) {
+      if (err && err.code === "ER_BAD_FIELD_ERROR") {
+        [insertResult] = await db.query(
+          `INSERT INTO users (full_name, email, password, phone, role)
+           VALUES (?, ?, ?, NULL, ?)`,
+          [resolvedName, resolvedEmail, randomPassHash, safeRole]
+        );
+      } else {
+        throw err;
+      }
+    }
+
+    const newUserId = insertResult?.insertId || null;
+    if (newUserId) {
+      await safeSyncUserRole(newUserId, safeRole);
+    }
+
+    user = {
+      id: newUserId,
+      public_id: publicId,
+      full_name: resolvedName,
+      email: resolvedEmail,
+      role: safeRole,
+      status: "ACTIVE",
+    };
+    autoProvisioned = true;
+  }
+
+  await ensureMemberForSsoUser({
+    userId: user.id,
+    fullName: user.full_name || resolvedName,
+    email: resolvedEmail,
+    role: user.role,
+  });
+
+  await safeResetLoginCounters(user.id);
+
+  const session = await createRefreshTokenSession({
+    userId: user.id,
+    userAgent,
+    ip,
+  });
+
+  const accessToken = signAccessToken(user, session.familyId);
+
+  await safeRecordAudit({
+    actor_user_id: user.id,
+    actor_role: user.role,
+    action: "SSO_LOGIN",
+    entity_type: "users",
+    entity_id: String(user.id),
+    after_json: {
+      provider_code: provider.code,
+      email: user.email,
+      sub: resolvedSub || null,
+      auto_provisioned: autoProvisioned,
+      family_id: session.familyId,
+    },
+    ip_address: encodeIp(ip),
+    request_id: requestId || null,
+  });
+
+  return {
+    accessToken,
+    token: accessToken,
+    expiresIn: getAccessExpiresIn(),
+    refreshToken: session.rawToken,
+    familyId: session.familyId,
+    user: sanitizeUser(user),
+    provider: sanitizeSsoProvider(provider),
+    auto_provisioned: autoProvisioned,
+  };
+}
+
 module.exports = {
   REFRESH_COOKIE_NAME,
   ALLOWED_USER_ROLES,
@@ -922,4 +1693,14 @@ module.exports = {
   listUsers,
   createStaffUser,
   updateUserRole,
+  getMfaStatus,
+  setupMfa,
+  verifyMfa,
+  disableMfa,
+  listActiveSsoProviders,
+  getSsoAuthorizeUrl,
+  ssoCallback,
+  signSsoState,
+  verifySsoState,
+  resolveSafeSsoRole,
 };

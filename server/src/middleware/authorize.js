@@ -64,6 +64,11 @@ const ROLE_PERMISSIONS = {
     "audit:read",
     "notifications:read",
     "notifications:write",
+    "ecosystem:read",
+    "ecosystem:manage",
+    "compliance:read",
+    "compliance:manage",
+    "telemetry:read",
   ],
   ASSISTANT: [
     "catalog:read",
