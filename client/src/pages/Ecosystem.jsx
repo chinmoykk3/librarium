@@ -81,12 +81,26 @@ const SAMPLE_MARC21_PAYLOAD = JSON.stringify(
   [
     {
       leader: "00000nam a2200000 i 4500",
-      controlfield_001: "9780134685991",
-      datafield_020: "9780134685991",
-      datafield_100: "Joshua Bloch",
-      datafield_245: "Effective Java (3rd Edition)",
-      datafield_260: "Addison-Wesley, 2018",
-      datafield_650: "Software Engineering",
+      fields: [
+        { "001": "9780134685991" },
+        { "020": { ind1: " ", ind2: " ", subfields: [{ a: "9780134685991" }] } },
+        { "100": { ind1: "1", ind2: " ", subfields: [{ a: "Joshua Bloch" }] } },
+        {
+          "245": {
+            ind1: "1",
+            ind2: "0",
+            subfields: [{ a: "Effective Java (3rd Edition)" }],
+          },
+        },
+        {
+          "260": {
+            ind1: " ",
+            ind2: " ",
+            subfields: [{ b: "Addison-Wesley" }, { c: "2018" }],
+          },
+        },
+        { "650": { ind1: " ", ind2: "0", subfields: [{ a: "Software Engineering" }] } },
+      ],
     },
   ],
   null,
@@ -374,8 +388,13 @@ function Ecosystem() {
   // --- Tab 1 Handlers ---
   const handleCreateSso = async (e) => {
     e.preventDefault();
-    if (!ssoForm.code.trim() || !ssoForm.name.trim() || !ssoForm.issuer_url.trim()) {
-      toast.error("Provider code, name, and issuer URL are required");
+    if (
+      !ssoForm.code.trim() ||
+      !ssoForm.name.trim() ||
+      !ssoForm.issuer_url.trim() ||
+      !ssoForm.client_id.trim()
+    ) {
+      toast.error("Provider code, name, issuer URL, and client ID are required");
       return;
     }
     try {
@@ -1223,7 +1242,9 @@ function Ecosystem() {
                   >
                     <option value="Student">Student</option>
                     <option value="Faculty">Faculty</option>
-                    <option value="Staff">Staff</option>
+                    <option value="Assistant">Assistant</option>
+                    <option value="Librarian">Librarian</option>
+                    <option value="Public">Public</option>
                   </select>
                 </div>
                 <div>
@@ -1532,9 +1553,12 @@ function Ecosystem() {
                                 <p className="font-mono text-[11px] text-[var(--text-muted)] break-all">
                                   {wh.target_url}
                                 </p>
-                                {(wh.secret_masked || wh.secret_key) && (
+                                {(wh.secret_key_masked || wh.secret_masked || wh.secret_key) && (
                                   <p className="font-mono text-[11px] text-[var(--text-secondary)] mt-0.5">
-                                    Secret: {wh.secret_masked || wh.secret_key}
+                                    Secret:{" "}
+                                    {wh.secret_key_masked ||
+                                      wh.secret_masked ||
+                                      wh.secret_key}
                                   </p>
                                 )}
                               </td>
@@ -1613,7 +1637,7 @@ function Ecosystem() {
                     <thead className="bg-[var(--bg-elevated)] border-b border-[var(--border-hairline)]">
                       <tr className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-secondary)]">
                         <th className="px-4 py-2.5">Timestamp</th>
-                        <th className="px-4 py-2.5">Event</th>
+                        <th className="px-4 py-2.5">Webhook / Event</th>
                         <th className="px-4 py-2.5">Status</th>
                         <th className="px-4 py-2.5 text-right">HTTP</th>
                         <th className="px-4 py-2.5">Response</th>
@@ -1638,8 +1662,15 @@ function Ecosystem() {
                             <td className="px-4 py-2.5 font-mono text-[12px] text-[var(--text-secondary)] whitespace-nowrap">
                               {formatDateTime(d.delivered_at || d.created_at)}
                             </td>
-                            <td className="px-4 py-2.5 font-mono text-[12px] text-[var(--text-primary)]">
-                              {d.event_name}
+                            <td className="px-4 py-2.5">
+                              {d.webhook_name && (
+                                <p className="text-[12px] font-medium text-[var(--text-primary)]">
+                                  {d.webhook_name}
+                                </p>
+                              )}
+                              <p className="font-mono text-[12px] text-[var(--text-secondary)]">
+                                {d.event_name}
+                              </p>
                             </td>
                             <td className="px-4 py-2.5">
                               <StatusTag
@@ -2043,7 +2074,9 @@ function Ecosystem() {
                             #{req.id}
                           </td>
                           <td className="px-4 py-2.5 font-mono text-[12px] text-[var(--text-primary)]">
-                            Member #{req.member_id}
+                            {req.member_name
+                              ? `${req.member_name} (#${req.member_id})`
+                              : `Member #${req.member_id}`}
                           </td>
                           <td className="px-4 py-2.5">
                             <StatusTag
@@ -2159,14 +2192,28 @@ function Ecosystem() {
                             {Array.isArray(item.matched_terms) &&
                               item.matched_terms.length > 0 && (
                                 <div className="flex flex-wrap gap-1 mt-1">
-                                  {item.matched_terms.map((term) => (
-                                    <span
-                                      key={term}
-                                      className="rounded-[2px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]"
-                                    >
-                                      {term}
-                                    </span>
-                                  ))}
+                                  {item.matched_terms.map((term, idx) => {
+                                    const termLabel =
+                                      typeof term === "string"
+                                        ? term
+                                        : `${term.field || "match"}:${term.matched_token || term.query_token || ""}${
+                                            Number(term.distance) > 0
+                                              ? ` (d=${term.distance})`
+                                              : ""
+                                          }`;
+                                    const termKey =
+                                      typeof term === "string"
+                                        ? `${term}-${idx}`
+                                        : `${term.field || "f"}-${term.query_token || ""}-${term.matched_token || ""}-${idx}`;
+                                    return (
+                                      <span
+                                        key={termKey}
+                                        className="rounded-[2px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]"
+                                      >
+                                        {termLabel}
+                                      </span>
+                                    );
+                                  })}
                                 </div>
                               )}
                           </td>
@@ -2241,14 +2288,29 @@ function Ecosystem() {
                           No valid ISBN-10/13 check digits detected.
                         </span>
                       ) : (
-                        ocrResult.valid_isbns.map((isbn) => (
-                          <span
-                            key={isbn}
-                            className="rounded-[2px] border border-[#BBF7D0] dark:border-[#065F46] bg-[#F0FDF4] dark:bg-[#064E3B]/30 px-2 py-0.5 font-mono text-[12px] text-[#15803D] dark:text-[#34D399]"
-                          >
-                            {isbn}
-                          </span>
-                        ))
+                        ocrResult.valid_isbns.map((isbn, idx) => {
+                          const isbnLabel =
+                            typeof isbn === "string"
+                              ? isbn
+                              : isbn.isbn13 || isbn.normalized || isbn.raw || "";
+                          const isbnFormat =
+                            typeof isbn === "object" && isbn?.format
+                              ? ` (${isbn.format})`
+                              : "";
+                          const isbnKey =
+                            typeof isbn === "string"
+                              ? `${isbn}-${idx}`
+                              : `${isbn.normalized || isbn.raw || "isbn"}-${idx}`;
+                          return (
+                            <span
+                              key={isbnKey}
+                              className="rounded-[2px] border border-[#BBF7D0] dark:border-[#065F46] bg-[#F0FDF4] dark:bg-[#064E3B]/30 px-2 py-0.5 font-mono text-[12px] text-[#15803D] dark:text-[#34D399]"
+                            >
+                              {isbnLabel}
+                              {isbnFormat}
+                            </span>
+                          );
+                        })
                       )}
                     </div>
                   </div>
