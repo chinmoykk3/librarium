@@ -23,6 +23,7 @@ import Automations from "../pages/Automations";
 import Procurement from "../pages/Procurement";
 import Spaces from "../pages/Spaces";
 import Events from "../pages/Events";
+import Ecosystem from "../pages/Ecosystem";
 
 import PrivateRoute from "./PrivateRoute";
 import AdminRoute from "./AdminRoute";
@@ -174,6 +175,16 @@ function AppRoutes() {
         element={
           <PrivateRoute>
             <Events />
+          </PrivateRoute>
+        }
+      />
+
+      {/* Ecosystem, Standards & Governance */}
+      <Route
+        path="/ecosystem"
+        element={
+          <PrivateRoute>
+            <Ecosystem />
           </PrivateRoute>
         }
       />

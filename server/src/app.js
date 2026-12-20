@@ -15,6 +15,7 @@ const {
   notFoundHandler,
   errorHandler,
 } = require("./middleware/errorHandler");
+const { metricsMiddleware } = require("./middleware/metrics");
 
 // Legacy /api/* routes
 const authRoutes = require("./routes/authRoutes");
@@ -139,6 +140,7 @@ function createApp(options = {}) {
   );
 
   app.use(requestIdMiddleware);
+  app.use(metricsMiddleware);
   app.use(requestLoggerMiddleware);
 
   app.use(
@@ -226,6 +228,7 @@ function createApp(options = {}) {
   mountOptionalRouter(app, "/api/v1", "./modules/acquisitions/acquisitions.routes");
   mountOptionalRouter(app, "/api/v1", "./modules/spaces/spaces.routes");
   mountOptionalRouter(app, "/api/v1", "./modules/digital/digital.routes");
+  mountOptionalRouter(app, "/api/v1", "./modules/ecosystem/ecosystem.routes");
 
   app.use(notFoundHandler);
   app.use(errorHandler);

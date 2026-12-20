@@ -18,6 +18,7 @@ import {
   TbShoppingCart,
   TbArmchair,
   TbCalendarEvent,
+  TbPlugConnected,
 } from "react-icons/tb";
 
 import LibrariumLogo from "./LibrariumLogo";
@@ -37,6 +38,7 @@ const operationsNav = [
   { name: "Events", path: "/events", icon: TbCalendarEvent },
   { name: "Audits", path: "/audits", icon: TbChecklist },
   { name: "Automation", path: "/automations", icon: TbClockPlay },
+  { name: "Ecosystem", path: "/ecosystem", icon: TbPlugConnected },
   { name: "Reports", path: "/reports", icon: TbReportAnalytics },
 ];
 
