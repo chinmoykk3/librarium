@@ -935,3 +935,68 @@ test("Phase 4 OpenAPI 3.1: /api/v1/openapi.json parses cleanly and includes MFA,
     });
   }
 });
+
+test("RBAC lockdown: STUDENT role is denied admin/staff permissions and search omits member/borrowing records", async () => {
+  const { authorize } = require("../src/middleware/authorize");
+  const { globalSearch } = require("../src/controllers/searchController");
+
+  const deniedPerms = [
+    "spaces:manage",
+    "transfers:create",
+    "settings:write",
+    "ecosystem:manage",
+    "compliance:manage",
+  ];
+
+  for (const perm of deniedPerms) {
+    let statusCode = 200;
+    let body = null;
+    const middleware = authorize(perm);
+    const req = { user: { id: 99, role: "Student" } };
+    const res = {
+      status(code) {
+        statusCode = code;
+        return this;
+      },
+      json(payload) {
+        body = payload;
+        return this;
+      },
+    };
+    middleware(req, res, () => {
+      throw new Error(`Expected Student to be blocked from ${perm}`);
+    });
+    assert.equal(statusCode, 403);
+    assert.equal(body?.error?.code, "FORBIDDEN");
+  }
+
+  const origQuery = db.query;
+  const queries = [];
+  db.query = async (sql) => {
+    queries.push(sql);
+    if (sql.includes("FROM books")) {
+      return [[{ id: 1, title: "Clean Code", author: "Robert Martin" }]];
+    }
+    return [[]];
+  };
+
+  try {
+    let payload = null;
+    const req = { query: { q: "clean" }, user: { id: 99, role: "Student" } };
+    const res = {
+      json(data) {
+        payload = data;
+      },
+      status() {
+        return this;
+      },
+    };
+    await globalSearch(req, res);
+    assert.equal(payload.length, 1);
+    assert.equal(payload[0].type, "book");
+    assert.ok(!queries.some((sql) => sql.includes("FROM members")));
+    assert.ok(!queries.some((sql) => sql.includes("FROM borrowings")));
+  } finally {
+    db.query = origQuery;
+  }
+});

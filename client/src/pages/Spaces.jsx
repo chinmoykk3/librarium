@@ -5,6 +5,8 @@ import { toast } from "react-toastify";
 import MainLayout from "../layouts/MainLayout";
 import { extractErrorMessage } from "../api/axios";
 import { getV1Members, getMembers } from "../services/memberService";
+import { useAuth } from "../context/AuthContext";
+import { getStoredUser, isAdminUser } from "../utils/roles";
 import {
   getSpaces,
   getSpaceBookings,
@@ -17,6 +19,8 @@ import {
 } from "../services/phase3Service";
 
 function Spaces() {
+  const auth = useAuth();
+  const isAdmin = isAdminUser(getStoredUser(auth?.user));
   const [tab, setTab] = useState("spaces");
   const [spaces, setSpaces] = useState([]);
   const [bookings, setBookings] = useState([]);
@@ -153,22 +157,24 @@ function Spaces() {
             <TbArmchair size={15} strokeWidth={1.6} />
             <span>Study Spaces</span>
           </button>
-          <button
-            type="button"
-            onClick={() => setTab("equipment")}
-            className={`h-8 px-3 rounded-[2px] text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer ${
-              tab === "equipment"
-                ? "bg-[#1D4ED8] dark:bg-[#2563EB] text-white"
-                : "text-[var(--text-secondary)]"
-            }`}
-          >
-            <TbDevices size={15} strokeWidth={1.6} />
-            <span>AV &amp; Equipment</span>
-          </button>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => setTab("equipment")}
+              className={`h-8 px-3 rounded-[2px] text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer ${
+                tab === "equipment"
+                  ? "bg-[#1D4ED8] dark:bg-[#2563EB] text-white"
+                  : "text-[var(--text-secondary)]"
+              }`}
+            >
+              <TbDevices size={15} strokeWidth={1.6} />
+              <span>AV &amp; Equipment</span>
+            </button>
+          )}
         </div>
       </div>
 
-      {tab === "spaces" ? (
+      {tab === "spaces" || !isAdmin ? (
         <div className="grid grid-cols-1 xl:grid-cols-[350px_1fr] gap-6 items-start">
           <form
             onSubmit={handleBookSpace}
@@ -276,41 +282,47 @@ function Spaces() {
                         </span>
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <div className="inline-flex gap-1.5">
-                          {bk.status === "CONFIRMED" && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                updateSpaceBookingStatus(bk.id, "CHECKED_IN").then(reloadAll)
-                              }
-                              className="h-7 px-2.5 rounded-[4px] border border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D] text-[11px] font-medium cursor-pointer"
-                            >
-                              Check In
-                            </button>
-                          )}
-                          {bk.status === "CHECKED_IN" && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                updateSpaceBookingStatus(bk.id, "COMPLETED").then(reloadAll)
-                              }
-                              className="h-7 px-2.5 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[11px] cursor-pointer"
-                            >
-                              Complete
-                            </button>
-                          )}
-                          {["CONFIRMED", "CHECKED_IN"].includes(bk.status) && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                updateSpaceBookingStatus(bk.id, "CANCELLED").then(reloadAll)
-                              }
-                              className="p-1.5 rounded-[4px] border border-[var(--border-hairline)] text-[#B91C1C] cursor-pointer"
-                            >
-                              <TbX size={13} />
-                            </button>
-                          )}
-                        </div>
+                        {isAdmin ? (
+                          <div className="inline-flex gap-1.5">
+                            {bk.status === "CONFIRMED" && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateSpaceBookingStatus(bk.id, "CHECKED_IN").then(reloadAll)
+                                }
+                                className="h-7 px-2.5 rounded-[4px] border border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D] text-[11px] font-medium cursor-pointer"
+                              >
+                                Check In
+                              </button>
+                            )}
+                            {bk.status === "CHECKED_IN" && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateSpaceBookingStatus(bk.id, "COMPLETED").then(reloadAll)
+                                }
+                                className="h-7 px-2.5 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[11px] cursor-pointer"
+                              >
+                                Complete
+                              </button>
+                            )}
+                            {["CONFIRMED", "CHECKED_IN"].includes(bk.status) && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateSpaceBookingStatus(bk.id, "CANCELLED").then(reloadAll)
+                                }
+                                className="p-1.5 rounded-[4px] border border-[var(--border-hairline)] text-[#B91C1C] cursor-pointer"
+                              >
+                                <TbX size={13} />
+                              </button>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-[11px] font-mono text-[var(--text-muted)]">
+                            Desk Managed
+                          </span>
+                        )}
                       </td>
                     </tr>
                   ))

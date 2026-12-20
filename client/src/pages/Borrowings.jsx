@@ -16,6 +16,8 @@ import BorrowModal from "../components/borrowings/BorrowModal";
 import BorrowForm from "../components/borrowings/BorrowForm";
 
 import { extractErrorMessage } from "../api/axios";
+import { useAuth } from "../context/AuthContext";
+import { getStoredUser, isAdminUser } from "../utils/roles";
 import {
   getBorrowings,
   getV1Borrowings,
@@ -99,6 +101,8 @@ function ReservationStatusTag({ status }) {
 }
 
 function Borrowings() {
+  const auth = useAuth();
+  const isAdmin = isAdminUser(getStoredUser(auth?.user));
   const [activeTab, setActiveTab] = useState("ledger");
   const [borrowings, setBorrowings] = useState([]);
   const [reservations, setReservations] = useState([]);
@@ -434,27 +438,31 @@ function Borrowings() {
             </button>
           </div>
 
-          <button
-            type="button"
-            disabled={sendingReminders}
-            onClick={handleTriggerReminders}
-            className="h-9 px-3 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-subtle)] text-[var(--text-primary)] text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors disabled:opacity-60 cursor-pointer"
-          >
-            <TbBellRinging size={16} strokeWidth={1.6} />
-            <span>
-              {sendingReminders ? "Sending..." : "Send Overdue Reminders"}
-            </span>
-          </button>
-
-          {activeTab === "ledger" ? (
+          {isAdmin && (
             <button
               type="button"
-              onClick={() => setIssueOpen(true)}
-              className="h-9 px-4 rounded-[4px] bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] text-white text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              disabled={sendingReminders}
+              onClick={handleTriggerReminders}
+              className="h-9 px-3 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-subtle)] text-[var(--text-primary)] text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors disabled:opacity-60 cursor-pointer"
             >
-              <TbPlus size={16} strokeWidth={1.6} />
-              <span>Issue Book</span>
+              <TbBellRinging size={16} strokeWidth={1.6} />
+              <span>
+                {sendingReminders ? "Sending..." : "Send Overdue Reminders"}
+              </span>
             </button>
+          )}
+
+          {activeTab === "ledger" ? (
+            isAdmin && (
+              <button
+                type="button"
+                onClick={() => setIssueOpen(true)}
+                className="h-9 px-4 rounded-[4px] bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] text-white text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <TbPlus size={16} strokeWidth={1.6} />
+                <span>Issue Book</span>
+              </button>
+            )
           ) : (
             <button
               type="button"
@@ -471,9 +479,9 @@ function Borrowings() {
       {activeTab === "ledger" ? (
         <BorrowTable
           borrowings={borrowings}
-          onReturn={handleOpenReturn}
+          onReturn={isAdmin ? handleOpenReturn : null}
           onRenew={handleRenew}
-          onMarkLost={handleMarkLost}
+          onMarkLost={isAdmin ? handleMarkLost : null}
         />
       ) : (
         <div className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[6px] overflow-x-auto">

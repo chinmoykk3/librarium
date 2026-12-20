@@ -23,46 +23,45 @@ import {
 
 import LibrariumLogo from "./LibrariumLogo";
 import { useAuth } from "../../context/AuthContext";
+import { getStoredUser, isAdminUser } from "../../utils/roles";
 
 const operationsNav = [
   { name: "Dashboard", path: "/dashboard", icon: TbLayoutGrid },
   { name: "Books", path: "/books", icon: TbBook2 },
-  { name: "Members", path: "/members", icon: TbUsers },
-  { name: "ID Cards", path: "/id-cards", icon: TbIdBadge2 },
+  { name: "Members", path: "/members", icon: TbUsers, adminOnly: true },
+  { name: "ID Cards", path: "/id-cards", icon: TbIdBadge2, adminOnly: true },
   { name: "Borrowings", path: "/borrowings", icon: TbArrowsExchange },
-  { name: "Transfers", path: "/transfers", icon: TbTruckDelivery },
+  { name: "Transfers", path: "/transfers", icon: TbTruckDelivery, adminOnly: true },
   { name: "Fines", path: "/fines", icon: TbCurrencyRupee },
   { name: "Acquisitions", path: "/acquisitions", icon: TbClipboardList },
-  { name: "Procurement", path: "/procurement", icon: TbShoppingCart },
+  { name: "Procurement", path: "/procurement", icon: TbShoppingCart, adminOnly: true },
   { name: "Spaces", path: "/spaces", icon: TbArmchair },
   { name: "Events", path: "/events", icon: TbCalendarEvent },
-  { name: "Audits", path: "/audits", icon: TbChecklist },
-  { name: "Automation", path: "/automations", icon: TbClockPlay },
-  { name: "Ecosystem", path: "/ecosystem", icon: TbPlugConnected },
-  { name: "Reports", path: "/reports", icon: TbReportAnalytics },
+  { name: "Audits", path: "/audits", icon: TbChecklist, adminOnly: true },
+  { name: "Automation", path: "/automations", icon: TbClockPlay, adminOnly: true },
+  { name: "Ecosystem", path: "/ecosystem", icon: TbPlugConnected, adminOnly: true },
+  { name: "Reports", path: "/reports", icon: TbReportAnalytics, adminOnly: true },
 ];
 
 const adminNav = [
-  { name: "Settings", path: "/settings", icon: TbSettings },
+  { name: "Settings", path: "/settings", icon: TbSettings, adminOnly: true },
   { name: "Profile", path: "/profile", icon: TbUser },
 ];
-
-function getStoredUser(authUser) {
-  if (authUser) return authUser;
-  try {
-    const raw = localStorage.getItem("user");
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
-}
 
 function Sidebar({ isOpen = false, onClose }) {
   const navigate = useNavigate();
   const auth = useAuth();
   const user = getStoredUser(auth?.user);
-  const roleLabel = user?.role || "Admin";
-  const displayName = user?.full_name || user?.name || "Operator";
+  const isAdmin = isAdminUser(user);
+  const roleLabel = user?.role || "Patron";
+  const displayName = user?.full_name || user?.name || "Account";
+
+  const visibleOperationsNav = operationsNav.filter(
+    (item) => !item.adminOnly || isAdmin
+  );
+  const visibleAdminNav = adminNav.filter(
+    (item) => !item.adminOnly || isAdmin
+  );
 
   const handleSignOut = () => {
     if (auth?.logout) {
@@ -147,8 +146,8 @@ function Sidebar({ isOpen = false, onClose }) {
         </div>
 
         <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
-          {renderGroup("Operations", operationsNav)}
-          {renderGroup("Administration", adminNav)}
+          {renderGroup(isAdmin ? "Operations" : "Library Portal", visibleOperationsNav)}
+          {renderGroup(isAdmin ? "Administration" : "Account", visibleAdminNav)}
         </nav>
 
         <div className="p-3 border-t border-[var(--border-hairline)] space-y-2 shrink-0">

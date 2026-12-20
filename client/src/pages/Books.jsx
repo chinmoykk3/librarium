@@ -34,12 +34,16 @@ import {
   downloadCopyLabelsPdf,
 } from "../services/bookService";
 import { exportBooksExcel } from "../utils/exportBooksExcel";
+import { useAuth } from "../context/AuthContext";
+import { getStoredUser, isAdminUser } from "../utils/roles";
 
 const SAMPLE_CSV = `title,author,category,isbn,published_year,quantity
 Clean Architecture,Robert C. Martin,Software Engineering,9780134494166,2017,4
 Designing Data-Intensive Applications,Martin Kleppmann,Distributed Systems,9781449373320,2017,3`;
 
 function Books() {
+  const auth = useAuth();
+  const isAdmin = isAdminUser(getStoredUser(auth?.user));
   const [books, setBooks] = useState([]);
 
   const [open, setOpen] = useState(false);
@@ -295,27 +299,31 @@ function Books() {
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={handlePrintLabels}
-            disabled={printingLabels}
-            className="h-9 px-3 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-subtle)] text-[var(--text-primary)] text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors disabled:opacity-60 cursor-pointer"
-          >
-            <TbBarcode size={16} strokeWidth={1.6} />
-            <span>{printingLabels ? "Generating..." : "Barcode Labels PDF"}</span>
-          </button>
+          {isAdmin && (
+            <>
+              <button
+                type="button"
+                onClick={handlePrintLabels}
+                disabled={printingLabels}
+                className="h-9 px-3 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-subtle)] text-[var(--text-primary)] text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors disabled:opacity-60 cursor-pointer"
+              >
+                <TbBarcode size={16} strokeWidth={1.6} />
+                <span>{printingLabels ? "Generating..." : "Barcode Labels PDF"}</span>
+              </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setImportReport(null);
-              setImportOpen(true);
-            }}
-            className="h-9 px-3 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-subtle)] text-[var(--text-primary)] text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-          >
-            <TbUpload size={16} strokeWidth={1.6} />
-            <span>Bulk Import</span>
-          </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setImportReport(null);
+                  setImportOpen(true);
+                }}
+                className="h-9 px-3 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-subtle)] text-[var(--text-primary)] text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <TbUpload size={16} strokeWidth={1.6} />
+                <span>Bulk Import</span>
+              </button>
+            </>
+          )}
 
           <button
             type="button"
@@ -335,17 +343,19 @@ function Books() {
             <span>Export PDF</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedBook(null);
-              setOpen(true);
-            }}
-            className="h-9 px-4 rounded-[4px] bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] text-white text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-          >
-            <TbPlus size={16} strokeWidth={1.6} />
-            <span>Add Book</span>
-          </button>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedBook(null);
+                setOpen(true);
+              }}
+              className="h-9 px-4 rounded-[4px] bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] text-white text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <TbPlus size={16} strokeWidth={1.6} />
+              <span>Add Book</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -418,11 +428,15 @@ function Books() {
             setViewBook(book);
             setViewOpen(true);
           }}
-          onEdit={(book) => {
-            setSelectedBook(book);
-            setOpen(true);
-          }}
-          onDelete={handleDelete}
+          onEdit={
+            isAdmin
+              ? (book) => {
+                  setSelectedBook(book);
+                  setOpen(true);
+                }
+              : null
+          }
+          onDelete={isAdmin ? handleDelete : null}
           onQR={(book) => {
             setQrBook(book);
             setQrOpen(true);
@@ -442,11 +456,15 @@ function Books() {
                 setViewBook(item);
                 setViewOpen(true);
               }}
-              onEdit={(item) => {
-                setSelectedBook(item);
-                setOpen(true);
-              }}
-              onDelete={handleDelete}
+              onEdit={
+                isAdmin
+                  ? (item) => {
+                      setSelectedBook(item);
+                      setOpen(true);
+                    }
+                  : null
+              }
+              onDelete={isAdmin ? handleDelete : null}
               onQR={(item) => {
                 setQrBook(item);
                 setQrOpen(true);

@@ -6,6 +6,8 @@ import MainLayout from "../layouts/MainLayout";
 import { extractErrorMessage } from "../api/axios";
 import { getV1Members, getMembers } from "../services/memberService";
 import { getBooks } from "../services/bookService";
+import { useAuth } from "../context/AuthContext";
+import { getStoredUser, isAdminUser } from "../utils/roles";
 import {
   getEvents,
   createEvent,
@@ -16,6 +18,8 @@ import {
 } from "../services/phase3Service";
 
 function Events() {
+  const auth = useAuth();
+  const isAdmin = isAdminUser(getStoredUser(auth?.user));
   const [tab, setTab] = useState("events");
   const [events, setEvents] = useState([]);
   const [lists, setLists] = useState([]);
@@ -168,53 +172,59 @@ function Events() {
       </div>
 
       {tab === "events" ? (
-        <div className="grid grid-cols-1 xl:grid-cols-[350px_1fr] gap-6 items-start">
-          <form
-            onSubmit={handleCreateEvent}
-            className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[6px] p-5 space-y-3"
-          >
-            <h2 className="text-[15px] font-semibold text-[var(--text-primary)] pb-2 border-b border-[var(--border-hairline)]">
-              Schedule Event / Workshop
-            </h2>
-            <input
-              type="text"
-              required
-              placeholder="Event Title"
-              value={eventForm.title}
-              onChange={(e) => setEventForm((p) => ({ ...p, title: e.target.value }))}
-              className="h-9 w-full rounded-[4px] bg-[var(--bg-elevated)] border border-[var(--border-strong)] px-3 text-[13px]"
-            />
-            <input
-              type="text"
-              placeholder="Speaker / Host"
-              value={eventForm.speaker}
-              onChange={(e) => setEventForm((p) => ({ ...p, speaker: e.target.value }))}
-              className="h-9 w-full rounded-[4px] bg-[var(--bg-elevated)] border border-[var(--border-strong)] px-3 text-[13px]"
-            />
-            <div className="grid grid-cols-2 gap-3">
-              <input
-                type="date"
-                value={eventForm.event_date}
-                onChange={(e) => setEventForm((p) => ({ ...p, event_date: e.target.value }))}
-                className="h-9 w-full rounded-[4px] bg-[var(--bg-elevated)] border border-[var(--border-strong)] px-3 font-mono text-[12px]"
-              />
-              <input
-                type="number"
-                min="1"
-                placeholder="Capacity"
-                value={eventForm.capacity}
-                onChange={(e) => setEventForm((p) => ({ ...p, capacity: e.target.value }))}
-                className="h-9 w-full rounded-[4px] bg-[var(--bg-elevated)] border border-[var(--border-strong)] px-3 font-mono text-[12px]"
-              />
-            </div>
-            <button
-              type="submit"
-              className="h-9 w-full rounded-[4px] bg-[#1D4ED8] text-white text-[13px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer"
+        <div
+          className={`grid grid-cols-1 ${
+            isAdmin ? "xl:grid-cols-[350px_1fr]" : ""
+          } gap-6 items-start`}
+        >
+          {isAdmin && (
+            <form
+              onSubmit={handleCreateEvent}
+              className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[6px] p-5 space-y-3"
             >
-              <TbPlus size={16} />
-              <span>Create Event</span>
-            </button>
-          </form>
+              <h2 className="text-[15px] font-semibold text-[var(--text-primary)] pb-2 border-b border-[var(--border-hairline)]">
+                Schedule Event / Workshop
+              </h2>
+              <input
+                type="text"
+                required
+                placeholder="Event Title"
+                value={eventForm.title}
+                onChange={(e) => setEventForm((p) => ({ ...p, title: e.target.value }))}
+                className="h-9 w-full rounded-[4px] bg-[var(--bg-elevated)] border border-[var(--border-strong)] px-3 text-[13px]"
+              />
+              <input
+                type="text"
+                placeholder="Speaker / Host"
+                value={eventForm.speaker}
+                onChange={(e) => setEventForm((p) => ({ ...p, speaker: e.target.value }))}
+                className="h-9 w-full rounded-[4px] bg-[var(--bg-elevated)] border border-[var(--border-strong)] px-3 text-[13px]"
+              />
+              <div className="grid grid-cols-2 gap-3">
+                <input
+                  type="date"
+                  value={eventForm.event_date}
+                  onChange={(e) => setEventForm((p) => ({ ...p, event_date: e.target.value }))}
+                  className="h-9 w-full rounded-[4px] bg-[var(--bg-elevated)] border border-[var(--border-strong)] px-3 font-mono text-[12px]"
+                />
+                <input
+                  type="number"
+                  min="1"
+                  placeholder="Capacity"
+                  value={eventForm.capacity}
+                  onChange={(e) => setEventForm((p) => ({ ...p, capacity: e.target.value }))}
+                  className="h-9 w-full rounded-[4px] bg-[var(--bg-elevated)] border border-[var(--border-strong)] px-3 font-mono text-[12px]"
+                />
+              </div>
+              <button
+                type="submit"
+                className="h-9 w-full rounded-[4px] bg-[#1D4ED8] text-white text-[13px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <TbPlus size={16} />
+                <span>Create Event</span>
+              </button>
+            </form>
+          )}
 
           <div className="space-y-4">
             <div className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[6px] p-4 flex flex-wrap items-center gap-3">
@@ -271,56 +281,62 @@ function Events() {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 xl:grid-cols-[350px_1fr] gap-6 items-start">
-          <form
-            onSubmit={handleCreateList}
-            className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[6px] p-5 space-y-3"
-          >
-            <h2 className="text-[15px] font-semibold text-[var(--text-primary)] pb-2 border-b border-[var(--border-hairline)]">
-              Create Course Reading List
-            </h2>
-            <input
-              type="text"
-              required
-              placeholder="List Title (e.g. CS-301 Systems Reserve)"
-              value={listForm.title}
-              onChange={(e) => setListForm((p) => ({ ...p, title: e.target.value }))}
-              className="h-9 w-full rounded-[4px] bg-[var(--bg-elevated)] border border-[var(--border-strong)] px-3 text-[13px]"
-            />
-            <div className="grid grid-cols-2 gap-3">
+        <div
+          className={`grid grid-cols-1 ${
+            isAdmin ? "xl:grid-cols-[350px_1fr]" : ""
+          } gap-6 items-start`}
+        >
+          {isAdmin && (
+            <form
+              onSubmit={handleCreateList}
+              className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[6px] p-5 space-y-3"
+            >
+              <h2 className="text-[15px] font-semibold text-[var(--text-primary)] pb-2 border-b border-[var(--border-hairline)]">
+                Create Course Reading List
+              </h2>
               <input
                 type="text"
-                placeholder="Course Code"
-                value={listForm.course_code}
-                onChange={(e) => setListForm((p) => ({ ...p, course_code: e.target.value }))}
-                className="h-9 w-full rounded-[4px] bg-[var(--bg-elevated)] border border-[var(--border-strong)] px-3 font-mono text-[12px]"
+                required
+                placeholder="List Title (e.g. CS-301 Systems Reserve)"
+                value={listForm.title}
+                onChange={(e) => setListForm((p) => ({ ...p, title: e.target.value }))}
+                className="h-9 w-full rounded-[4px] bg-[var(--bg-elevated)] border border-[var(--border-strong)] px-3 text-[13px]"
               />
-              <input
-                type="text"
-                placeholder="Department"
-                value={listForm.department}
-                onChange={(e) => setListForm((p) => ({ ...p, department: e.target.value }))}
-                className="h-9 w-full rounded-[4px] bg-[var(--bg-elevated)] border border-[var(--border-strong)] px-3 text-[12px]"
-              />
-            </div>
-            <select
-              value={listForm.book_id}
-              onChange={(e) => setListForm((p) => ({ ...p, book_id: e.target.value }))}
-              className="h-9 w-full rounded-[4px] bg-[var(--bg-elevated)] border border-[var(--border-strong)] px-3 text-[13px]"
-            >
-              {books.slice(0, 100).map((bk) => (
-                <option key={bk.id} value={bk.id}>
-                  {bk.title}
-                </option>
-              ))}
-            </select>
-            <button
-              type="submit"
-              className="h-9 w-full rounded-[4px] bg-[#1D4ED8] text-white text-[13px] font-medium cursor-pointer"
-            >
-              Create Reading List
-            </button>
-          </form>
+              <div className="grid grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  placeholder="Course Code"
+                  value={listForm.course_code}
+                  onChange={(e) => setListForm((p) => ({ ...p, course_code: e.target.value }))}
+                  className="h-9 w-full rounded-[4px] bg-[var(--bg-elevated)] border border-[var(--border-strong)] px-3 font-mono text-[12px]"
+                />
+                <input
+                  type="text"
+                  placeholder="Department"
+                  value={listForm.department}
+                  onChange={(e) => setListForm((p) => ({ ...p, department: e.target.value }))}
+                  className="h-9 w-full rounded-[4px] bg-[var(--bg-elevated)] border border-[var(--border-strong)] px-3 text-[12px]"
+                />
+              </div>
+              <select
+                value={listForm.book_id}
+                onChange={(e) => setListForm((p) => ({ ...p, book_id: e.target.value }))}
+                className="h-9 w-full rounded-[4px] bg-[var(--bg-elevated)] border border-[var(--border-strong)] px-3 text-[13px]"
+              >
+                {books.slice(0, 100).map((bk) => (
+                  <option key={bk.id} value={bk.id}>
+                    {bk.title}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="submit"
+                className="h-9 w-full rounded-[4px] bg-[#1D4ED8] text-white text-[13px] font-medium cursor-pointer"
+              >
+                Create Reading List
+              </button>
+            </form>
+          )}
 
           <div className="space-y-4">
             {lists.length === 0 ? (

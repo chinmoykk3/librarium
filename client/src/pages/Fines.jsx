@@ -7,6 +7,8 @@ import FineStats from "../components/fines/FineStats";
 import FineTable from "../components/fines/FineTable";
 
 import { extractErrorMessage } from "../api/axios";
+import { useAuth } from "../context/AuthContext";
+import { getStoredUser, isAdminUser } from "../utils/roles";
 import {
   getFines,
   getV1Fines,
@@ -56,6 +58,8 @@ function normalizeFine(item) {
 }
 
 function Fines() {
+  const auth = useAuth();
+  const isAdmin = isAdminUser(getStoredUser(auth?.user));
   const [fines, setFines] = useState([]);
   const [search, setSearch] = useState("");
   const [paymentMap, setPaymentMap] = useState({});
@@ -288,9 +292,9 @@ function Fines() {
 
       <FineTable
         fines={filteredFines}
-        onPay={handlePay}
+        onPay={isAdmin ? handlePay : null}
         onPayOnline={handlePayOnline}
-        onWaive={handleWaive}
+        onWaive={isAdmin ? handleWaive : null}
         onDownloadReceipt={handleDownloadReceipt}
         paymentMap={paymentMap}
       />

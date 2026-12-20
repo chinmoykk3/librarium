@@ -13,10 +13,14 @@ import MostBorrowedBooks from "../components/dashboard/MostBorrowedBooks";
 import OverdueBooks from "../components/dashboard/OverdueBooks";
 
 import Loader from "../components/common/Loader";
+import { useAuth } from "../context/AuthContext";
+import { getStoredUser, isAdminUser } from "../utils/roles";
 
 import { getDashboard } from "../services/dashboardService";
 
 function Dashboard() {
+  const auth = useAuth();
+  const isAdmin = isAdminUser(getStoredUser(auth?.user));
   const [dashboard, setDashboard] = useState(null);
 
   useEffect(() => {
@@ -56,19 +60,21 @@ function Dashboard() {
 
       <AnalyticsGrid dashboard={dashboard} />
 
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 mt-6">
+      <div className={`grid grid-cols-1 ${isAdmin ? "xl:grid-cols-2" : ""} gap-6 mt-6`}>
         <RecentBooks books={dashboard.recentBooks} />
-        <RecentMembers members={dashboard.recentMembers} />
+        {isAdmin && <RecentMembers members={dashboard.recentMembers} />}
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 mt-6">
-        <RecentBorrowings borrowings={dashboard.recentBorrowings} />
-        <QuickActions />
-      </div>
+      {isAdmin && (
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 mt-6">
+          <RecentBorrowings borrowings={dashboard.recentBorrowings} />
+          <QuickActions />
+        </div>
+      )}
 
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 mt-6">
+      <div className={`grid grid-cols-1 ${isAdmin ? "xl:grid-cols-2" : ""} gap-6 mt-6`}>
         <MostBorrowedBooks books={dashboard.mostBorrowedBooks} />
-        <OverdueBooks books={dashboard.overdueList} />
+        {isAdmin && <OverdueBooks books={dashboard.overdueList} />}
       </div>
     </MainLayout>
   );

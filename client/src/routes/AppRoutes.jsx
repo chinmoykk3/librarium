@@ -79,23 +79,23 @@ function AppRoutes() {
         }
       />
 
-      {/* Members */}
+      {/* Members (Admin only) */}
       <Route
         path="/members"
         element={
-          <PrivateRoute>
+          <AdminRoute>
             <Members />
-          </PrivateRoute>
+          </AdminRoute>
         }
       />
 
-      {/* ID Cards & Desk Scanner */}
+      {/* ID Cards & Desk Scanner (Admin only) */}
       <Route
         path="/id-cards"
         element={
-          <PrivateRoute>
+          <AdminRoute>
             <IdCards />
-          </PrivateRoute>
+          </AdminRoute>
         }
       />
 
@@ -129,33 +129,33 @@ function AppRoutes() {
         }
       />
 
-      {/* Inter-Branch Transfers */}
+      {/* Inter-Branch Transfers (Admin only) */}
       <Route
         path="/transfers"
         element={
-          <PrivateRoute>
+          <AdminRoute>
             <Transfers />
-          </PrivateRoute>
+          </AdminRoute>
         }
       />
 
-      {/* Automation & Templates */}
+      {/* Automation & Templates (Admin only) */}
       <Route
         path="/automations"
         element={
-          <PrivateRoute>
+          <AdminRoute>
             <Automations />
-          </PrivateRoute>
+          </AdminRoute>
         }
       />
 
-      {/* Procurement, Vendors, Budgets & Serials */}
+      {/* Procurement, Vendors, Budgets & Serials (Admin only) */}
       <Route
         path="/procurement"
         element={
-          <PrivateRoute>
+          <AdminRoute>
             <Procurement />
-          </PrivateRoute>
+          </AdminRoute>
         }
       />
 
@@ -179,13 +179,13 @@ function AppRoutes() {
         }
       />
 
-      {/* Ecosystem, Standards & Governance */}
+      {/* Ecosystem, Standards & Governance (Admin only) */}
       <Route
         path="/ecosystem"
         element={
-          <PrivateRoute>
+          <AdminRoute>
             <Ecosystem />
-          </PrivateRoute>
+          </AdminRoute>
         }
       />
 
@@ -199,13 +199,13 @@ function AppRoutes() {
         }
       />
 
-      {/* Reports */}
+      {/* Reports (Admin only) */}
       <Route
         path="/reports"
         element={
-          <PrivateRoute>
+          <AdminRoute>
             <Reports />
-          </PrivateRoute>
+          </AdminRoute>
         }
       />
 
@@ -219,13 +219,13 @@ function AppRoutes() {
         }
       />
 
-      {/* Settings */}
+      {/* Settings (Admin only) */}
       <Route
         path="/settings"
         element={
-          <PrivateRoute>
+          <AdminRoute>
             <Settings />
-          </PrivateRoute>
+          </AdminRoute>
         }
       />
 

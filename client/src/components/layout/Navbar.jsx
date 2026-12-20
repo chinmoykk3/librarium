@@ -12,21 +12,12 @@ import {
 import { globalSearch } from "../../services/searchService";
 import { getNotifications } from "../../services/notificationService";
 import { useAuth } from "../../context/AuthContext";
+import { getStoredUser, isAdminUser } from "../../utils/roles";
 import NotificationDropdown from "../notifications/NotificationDropdown";
 import ThemeToggle from "../../layouts/ThemeToggle";
 
-function getStoredUser(authUser) {
-  if (authUser) return authUser;
-  try {
-    const raw = localStorage.getItem("user");
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
-}
-
 function getInitials(name) {
-  if (!name) return "OP";
+  if (!name) return "AC";
   const parts = String(name).trim().split(/\s+/);
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
@@ -36,8 +27,9 @@ function Navbar({ onMenuClick }) {
   const navigate = useNavigate();
   const auth = useAuth();
   const user = getStoredUser(auth?.user);
-  const displayName = user?.full_name || user?.name || "Administrator";
-  const roleLabel = user?.role || "Admin";
+  const isAdmin = isAdminUser(user);
+  const displayName = user?.full_name || user?.name || "Account";
+  const roleLabel = user?.role || "Patron";
 
   const searchRef = useRef(null);
   const searchInputRef = useRef(null);
@@ -148,7 +140,9 @@ function Navbar({ onMenuClick }) {
         navigate("/books");
         break;
       case "member":
-        navigate("/members");
+        if (isAdmin) {
+          navigate("/members");
+        }
         break;
       case "borrowing":
         navigate("/borrowings");
@@ -219,7 +213,11 @@ function Navbar({ onMenuClick }) {
             type="text"
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
-            placeholder="Search catalog, members, borrowings..."
+            placeholder={
+              isAdmin
+                ? "Search catalog, members, borrowings..."
+                : "Search catalog holdings..."
+            }
             className="h-9 w-full rounded-[4px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB] outline-none pl-9 pr-14 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors"
           />
 

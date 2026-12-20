@@ -74,8 +74,12 @@ function BookCard({ book, onView, onEdit, onDelete, onQR }) {
         </div>
       </div>
 
-      {/* Uniform 4-Column Action Footer */}
-      <div className="grid grid-cols-4 border-t border-[var(--border-hairline)] divide-x divide-[var(--border-hairline)] bg-[var(--bg-elevated)]/50">
+      {/* Action Footer */}
+      <div
+        className={`grid ${
+          onEdit && onDelete ? "grid-cols-4" : onEdit || onDelete ? "grid-cols-3" : "grid-cols-2"
+        } border-t border-[var(--border-hairline)] divide-x divide-[var(--border-hairline)] bg-[var(--bg-elevated)]/50`}
+      >
         <button
           type="button"
           onClick={() => onView(book)}
@@ -86,15 +90,17 @@ function BookCard({ book, onView, onEdit, onDelete, onQR }) {
           <TbEye size={15} strokeWidth={1.6} />
         </button>
 
-        <button
-          type="button"
-          onClick={() => onEdit(book)}
-          className="h-9 flex items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] transition-colors"
-          title="Edit book"
-          aria-label={`Edit ${book.title}`}
-        >
-          <TbPencil size={15} strokeWidth={1.6} />
-        </button>
+        {onEdit && (
+          <button
+            type="button"
+            onClick={() => onEdit(book)}
+            className="h-9 flex items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] transition-colors"
+            title="Edit book"
+            aria-label={`Edit ${book.title}`}
+          >
+            <TbPencil size={15} strokeWidth={1.6} />
+          </button>
+        )}
 
         <button
           type="button"
@@ -106,15 +112,17 @@ function BookCard({ book, onView, onEdit, onDelete, onQR }) {
           <TbQrcode size={15} strokeWidth={1.6} />
         </button>
 
-        <button
-          type="button"
-          onClick={() => onDelete(book)}
-          className="h-9 flex items-center justify-center text-[var(--text-secondary)] hover:text-[#B91C1C] dark:hover:text-[#F87171] hover:bg-[#FEF2F2] dark:hover:bg-[#450A0A]/40 transition-colors"
-          title="Delete book"
-          aria-label={`Delete ${book.title}`}
-        >
-          <TbTrash size={15} strokeWidth={1.6} />
-        </button>
+        {onDelete && (
+          <button
+            type="button"
+            onClick={() => onDelete(book)}
+            className="h-9 flex items-center justify-center text-[var(--text-secondary)] hover:text-[#B91C1C] dark:hover:text-[#F87171] hover:bg-[#FEF2F2] dark:hover:bg-[#450A0A]/40 transition-colors"
+            title="Delete book"
+            aria-label={`Delete ${book.title}`}
+          >
+            <TbTrash size={15} strokeWidth={1.6} />
+          </button>
+        )}
       </div>
     </div>
   );

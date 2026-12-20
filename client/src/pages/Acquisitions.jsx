@@ -65,7 +65,7 @@ function StatusBadge({ status }) {
 function Acquisitions() {
   const { user } = useAuth();
   const isAdmin =
-    ["ADMIN", "SUPER_ADMIN", "LIBRARIAN"].includes(
+    ["ADMIN", "SUPER_ADMIN"].includes(
       String(user?.role || "").toUpperCase()
     );
 

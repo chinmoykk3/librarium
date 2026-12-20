@@ -1,16 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { TbArrowsExchange, TbCalendar, TbReportAnalytics } from "react-icons/tb";
 import { useAuth } from "../../context/AuthContext";
-
-function getStoredUser(authUser) {
-  if (authUser) return authUser;
-  try {
-    const raw = localStorage.getItem("user");
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
-}
+import { getStoredUser, isAdminUser } from "../../utils/roles";
 
 function DashboardHeader() {
   const navigate = useNavigate();
@@ -26,16 +17,18 @@ function DashboardHeader() {
     .toLocaleDateString("en-US", { weekday: "short" })
     .toUpperCase();
 
-  const isAdmin = user?.role === "Admin";
+  const isAdmin = isAdminUser(user);
 
   return (
     <div className="flex flex-col lg:flex-row justify-between lg:items-center gap-4 pb-6 mb-6 border-b border-[var(--border-hairline)]">
       <div>
         <h1 className="text-[24px] leading-[32px] font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
-          Operations Overview
+          {isAdmin ? "Operations Overview" : "Library Overview"}
         </h1>
         <p className="text-[13px] leading-[20px] text-[var(--text-secondary)] mt-1">
-          Catalog inventory, patron circulation, and overdue monitoring ledger.
+          {isAdmin
+            ? "Catalog inventory, patron circulation, and overdue monitoring ledger."
+            : "Catalog availability, circulation activity, and reading insights."}
         </p>
       </div>
 
@@ -50,18 +43,20 @@ function DashboardHeader() {
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={() => navigate("/reports")}
-          className="h-9 px-3.5 rounded-[4px] bg-[var(--bg-surface)] hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] border border-[var(--border-strong)] text-[13px] font-medium inline-flex items-center gap-2 transition-colors cursor-pointer"
-        >
-          <TbReportAnalytics
-            size={16}
-            strokeWidth={1.6}
-            className="text-[var(--text-secondary)]"
-          />
-          <span>Reports</span>
-        </button>
+        {isAdmin && (
+          <button
+            type="button"
+            onClick={() => navigate("/reports")}
+            className="h-9 px-3.5 rounded-[4px] bg-[var(--bg-surface)] hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] border border-[var(--border-strong)] text-[13px] font-medium inline-flex items-center gap-2 transition-colors cursor-pointer"
+          >
+            <TbReportAnalytics
+              size={16}
+              strokeWidth={1.6}
+              className="text-[var(--text-secondary)]"
+            />
+            <span>Reports</span>
+          </button>
+        )}
 
         {isAdmin && (
           <button

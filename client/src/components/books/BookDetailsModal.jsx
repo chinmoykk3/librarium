@@ -22,6 +22,8 @@ import {
   getBookAssets,
   getSignedAssetUrl,
 } from "../../services/phase3Service";
+import { useAuth } from "../../context/AuthContext";
+import { getStoredUser, isAdminUser } from "../../utils/roles";
 
 function CopyStatusBadge({ status }) {
   const normalized = String(status || "AVAILABLE").toUpperCase();
@@ -50,6 +52,8 @@ function CopyStatusBadge({ status }) {
 }
 
 function BookDetailsModal({ open, book, onClose, onCopyAdded }) {
+  const auth = useAuth();
+  const isAdmin = isAdminUser(getStoredUser(auth?.user));
   const [imgFailed, setImgFailed] = useState(false);
   const [copies, setCopies] = useState([]);
   const [copiesLoading, setCopiesLoading] = useState(false);
@@ -369,59 +373,61 @@ function BookDetailsModal({ open, book, onClose, onCopyAdded }) {
                   )}
                 </div>
 
-                {/* Quick Add Copy Form */}
-                <form
-                  onSubmit={handleAddCopy}
-                  className="p-3 bg-[var(--bg-elevated)] border-t border-[var(--border-hairline)] grid grid-cols-1 sm:grid-cols-[1fr_1fr_110px_auto] gap-2 items-center"
-                >
-                  <input
-                    type="text"
-                    placeholder="Barcode (auto if blank)"
-                    value={copyForm.barcode}
-                    onChange={(e) =>
-                      setCopyForm((prev) => ({
-                        ...prev,
-                        barcode: e.target.value,
-                      }))
-                    }
-                    className="h-8 px-2.5 rounded-[4px] bg-[var(--bg-surface)] border border-[var(--border-strong)] font-mono text-[12px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[#2563EB]"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Shelf location (e.g. A-04)"
-                    value={copyForm.shelf_location}
-                    onChange={(e) =>
-                      setCopyForm((prev) => ({
-                        ...prev,
-                        shelf_location: e.target.value,
-                      }))
-                    }
-                    className="h-8 px-2.5 rounded-[4px] bg-[var(--bg-surface)] border border-[var(--border-strong)] text-[12px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[#2563EB]"
-                  />
-                  <select
-                    value={copyForm.condition_grade}
-                    onChange={(e) =>
-                      setCopyForm((prev) => ({
-                        ...prev,
-                        condition_grade: e.target.value,
-                      }))
-                    }
-                    aria-label="Copy condition"
-                    className="h-8 px-2 rounded-[4px] bg-[var(--bg-surface)] border border-[var(--border-strong)] text-[12px] text-[var(--text-primary)] outline-none focus:border-[#2563EB]"
+                {/* Quick Add Copy Form (Admin only) */}
+                {isAdmin && (
+                  <form
+                    onSubmit={handleAddCopy}
+                    className="p-3 bg-[var(--bg-elevated)] border-t border-[var(--border-hairline)] grid grid-cols-1 sm:grid-cols-[1fr_1fr_110px_auto] gap-2 items-center"
                   >
-                    <option value="NEW">NEW</option>
-                    <option value="GOOD">GOOD</option>
-                    <option value="FAIR">FAIR</option>
-                  </select>
-                  <button
-                    type="submit"
-                    disabled={addingCopy}
-                    className="h-8 px-3 rounded-[4px] bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] text-white text-[12px] font-medium inline-flex items-center justify-center gap-1 transition-colors disabled:opacity-60 cursor-pointer"
-                  >
-                    <TbPlus size={14} strokeWidth={1.6} />
-                    <span>{addingCopy ? "Adding..." : "Add Copy"}</span>
-                  </button>
-                </form>
+                    <input
+                      type="text"
+                      placeholder="Barcode (auto if blank)"
+                      value={copyForm.barcode}
+                      onChange={(e) =>
+                        setCopyForm((prev) => ({
+                          ...prev,
+                          barcode: e.target.value,
+                        }))
+                      }
+                      className="h-8 px-2.5 rounded-[4px] bg-[var(--bg-surface)] border border-[var(--border-strong)] font-mono text-[12px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[#2563EB]"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Shelf location (e.g. A-04)"
+                      value={copyForm.shelf_location}
+                      onChange={(e) =>
+                        setCopyForm((prev) => ({
+                          ...prev,
+                          shelf_location: e.target.value,
+                        }))
+                      }
+                      className="h-8 px-2.5 rounded-[4px] bg-[var(--bg-surface)] border border-[var(--border-strong)] text-[12px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[#2563EB]"
+                    />
+                    <select
+                      value={copyForm.condition_grade}
+                      onChange={(e) =>
+                        setCopyForm((prev) => ({
+                          ...prev,
+                          condition_grade: e.target.value,
+                        }))
+                      }
+                      aria-label="Copy condition"
+                      className="h-8 px-2 rounded-[4px] bg-[var(--bg-surface)] border border-[var(--border-strong)] text-[12px] text-[var(--text-primary)] outline-none focus:border-[#2563EB]"
+                    >
+                      <option value="NEW">NEW</option>
+                      <option value="GOOD">GOOD</option>
+                      <option value="FAIR">FAIR</option>
+                    </select>
+                    <button
+                      type="submit"
+                      disabled={addingCopy}
+                      className="h-8 px-3 rounded-[4px] bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] text-white text-[12px] font-medium inline-flex items-center justify-center gap-1 transition-colors disabled:opacity-60 cursor-pointer"
+                    >
+                      <TbPlus size={14} strokeWidth={1.6} />
+                      <span>{addingCopy ? "Adding..." : "Add Copy"}</span>
+                    </button>
+                  </form>
+                )}
               </div>
             </div>
 
@@ -472,40 +478,42 @@ function BookDetailsModal({ open, book, onClose, onCopyAdded }) {
                 </div>
               )}
 
-              <form onSubmit={handleAddAsset} className="grid grid-cols-1 sm:grid-cols-4 gap-2">
-                <input
-                  type="text"
-                  placeholder="E-resource title"
-                  value={assetForm.title}
-                  onChange={(e) => setAssetForm({ ...assetForm, title: e.target.value })}
-                  className="h-8 px-2.5 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[12px] text-[var(--text-primary)]"
-                />
-                <select
-                  value={assetForm.format}
-                  onChange={(e) => setAssetForm({ ...assetForm, format: e.target.value })}
-                  className="h-8 px-2 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[12px] text-[var(--text-primary)]"
-                >
-                  <option value="PDF">PDF</option>
-                  <option value="EPUB">EPUB</option>
-                  <option value="AUDIO">AUDIO</option>
-                  <option value="LINK">LINK</option>
-                </select>
-                <input
-                  type="url"
-                  placeholder="https://..."
-                  value={assetForm.external_url}
-                  onChange={(e) => setAssetForm({ ...assetForm, external_url: e.target.value })}
-                  className="h-8 px-2.5 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[12px] text-[var(--text-primary)] font-mono"
-                />
-                <button
-                  type="submit"
-                  disabled={addingAsset}
-                  className="h-8 px-3 rounded-[4px] bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[12px] font-medium flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
-                >
-                  <TbPlus size={14} strokeWidth={1.6} />
-                  <span>{addingAsset ? "Saving..." : "Attach Asset"}</span>
-                </button>
-              </form>
+              {isAdmin && (
+                <form onSubmit={handleAddAsset} className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                  <input
+                    type="text"
+                    placeholder="E-resource title"
+                    value={assetForm.title}
+                    onChange={(e) => setAssetForm({ ...assetForm, title: e.target.value })}
+                    className="h-8 px-2.5 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[12px] text-[var(--text-primary)]"
+                  />
+                  <select
+                    value={assetForm.format}
+                    onChange={(e) => setAssetForm({ ...assetForm, format: e.target.value })}
+                    className="h-8 px-2 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[12px] text-[var(--text-primary)]"
+                  >
+                    <option value="PDF">PDF</option>
+                    <option value="EPUB">EPUB</option>
+                    <option value="AUDIO">AUDIO</option>
+                    <option value="LINK">LINK</option>
+                  </select>
+                  <input
+                    type="url"
+                    placeholder="https://..."
+                    value={assetForm.external_url}
+                    onChange={(e) => setAssetForm({ ...assetForm, external_url: e.target.value })}
+                    className="h-8 px-2.5 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[12px] text-[var(--text-primary)] font-mono"
+                  />
+                  <button
+                    type="submit"
+                    disabled={addingAsset}
+                    className="h-8 px-3 rounded-[4px] bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[12px] font-medium flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+                  >
+                    <TbPlus size={14} strokeWidth={1.6} />
+                    <span>{addingAsset ? "Saving..." : "Attach Asset"}</span>
+                  </button>
+                </form>
+              )}
             </div>
 
             <div className="pt-3 border-t border-[var(--border-hairline)] flex justify-end">

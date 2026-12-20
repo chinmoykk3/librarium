@@ -212,14 +212,16 @@ function FineTable({
                     <div className="inline-flex items-center justify-end gap-1.5">
                       {!isSettled && (
                         <>
-                          <button
-                            type="button"
-                            onClick={() => handlePayClick(fine)}
-                            className="h-8 px-3 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-subtle)] text-[var(--text-primary)] text-[12px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                          >
-                            <TbReceipt size={15} strokeWidth={1.6} />
-                            <span>Record Payment</span>
-                          </button>
+                          {onPay && (
+                            <button
+                              type="button"
+                              onClick={() => handlePayClick(fine)}
+                              className="h-8 px-3 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-subtle)] text-[var(--text-primary)] text-[12px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                            >
+                              <TbReceipt size={15} strokeWidth={1.6} />
+                              <span>Record Payment</span>
+                            </button>
+                          )}
 
                           {onPayOnline && (
                             <button

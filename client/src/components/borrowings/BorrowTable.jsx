@@ -129,14 +129,16 @@ function BorrowTable({ borrowings, onReturn, onRenew, onMarkLost }) {
                             <span>Renew</span>
                           </button>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => onReturn(borrow)}
-                          className="h-8 px-3 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-subtle)] text-[var(--text-primary)] text-[12px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                        >
-                          <TbArrowBackUp size={15} strokeWidth={1.6} />
-                          <span>Return</span>
-                        </button>
+                        {onReturn && (
+                          <button
+                            type="button"
+                            onClick={() => onReturn(borrow)}
+                            className="h-8 px-3 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-subtle)] text-[var(--text-primary)] text-[12px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                          >
+                            <TbArrowBackUp size={15} strokeWidth={1.6} />
+                            <span>Return</span>
+                          </button>
+                        )}
                         {onMarkLost && (
                           <button
                             type="button"
