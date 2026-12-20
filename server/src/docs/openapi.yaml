@@ -25,6 +25,10 @@ tags:
     description: "Book suggestions, upvotes, patron reviews, and physical stocktake audits"
   - name: "System"
     description: "Branches, holidays, announcements, immutable audit logs, user-scoped notifications, and health probes"
+  - name: "Ecosystem"
+    description: "Observability metrics, SSO providers, signed webhooks, MARC21/Dublin Core, SIP2, smart search, OCR, and demand forecasting"
+  - name: "Compliance"
+    description: "DPDP and GDPR patron data portability export and erasure anonymization"
 components:
   securitySchemes:
     bearerAuth:
@@ -1428,3 +1432,259 @@ paths:
       responses:
         "200":
           description: "Discrepancy report"
+  /metrics:
+    get:
+      tags: ["Ecosystem"]
+      summary: "Prometheus 0.0.4 text metrics exposition endpoint"
+      security: []
+      responses:
+        "200":
+          description: "Prometheus text/plain metrics payload"
+  /ecosystem/telemetry:
+    get:
+      tags: ["Ecosystem"]
+      summary: "Live HTTP telemetry snapshot and database counts"
+      responses:
+        "200":
+          description: "Telemetry metrics and database summary"
+  /ecosystem/sso-providers:
+    get:
+      tags: ["Ecosystem"]
+      summary: "List configured OIDC SSO providers"
+      responses:
+        "200":
+          description: "SSO providers list"
+    post:
+      tags: ["Ecosystem"]
+      summary: "Create an OIDC SSO provider configuration"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              required: ["code", "name", "issuer_url", "client_id"]
+              properties:
+                code:
+                  type: "string"
+                name:
+                  type: "string"
+                issuer_url:
+                  type: "string"
+                client_id:
+                  type: "string"
+                authorization_endpoint:
+                  type: "string"
+                token_endpoint:
+                  type: "string"
+                jwks_uri:
+                  type: "string"
+                auto_provision_role:
+                  type: "string"
+      responses:
+        "201":
+          description: "SSO provider created"
+  /ecosystem/sso-providers/{id}/toggle:
+    patch:
+      tags: ["Ecosystem"]
+      summary: "Enable or disable an OIDC SSO provider"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "SSO provider toggled"
+  /ecosystem/webhooks:
+    get:
+      tags: ["Ecosystem"]
+      summary: "List outbound webhooks (secret masked) and recent delivery ledger"
+      responses:
+        "200":
+          description: "Webhooks and recent deliveries"
+    post:
+      tags: ["Ecosystem"]
+      summary: "Register a new outbound HMAC-SHA256 webhook"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              required: ["name", "target_url", "events"]
+              properties:
+                name:
+                  type: "string"
+                target_url:
+                  type: "string"
+                secret_key:
+                  type: "string"
+                events:
+                  type: "array"
+      responses:
+        "201":
+          description: "Webhook created"
+  /ecosystem/webhooks/{id}/toggle:
+    patch:
+      tags: ["Ecosystem"]
+      summary: "Toggle outbound webhook active status"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "Webhook toggled"
+  /ecosystem/webhooks/{id}:
+    delete:
+      tags: ["Ecosystem"]
+      summary: "Delete an outbound webhook and its delivery logs"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "Webhook deleted"
+  /ecosystem/webhooks/{id}/test:
+    post:
+      tags: ["Ecosystem"]
+      summary: "Send a signed test ping event to a registered webhook"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "Webhook test delivery recorded"
+  /ecosystem/catalog/export/dublin-core:
+    get:
+      tags: ["Ecosystem"]
+      summary: "Export catalog metadata as OAI-PMH Dublin Core XML"
+      responses:
+        "200":
+          description: "Dublin Core XML attachment"
+  /ecosystem/catalog/export/marc21:
+    get:
+      tags: ["Ecosystem"]
+      summary: "Export catalog metadata as MARC21-in-JSON array"
+      responses:
+        "200":
+          description: "MARC21 JSON attachment"
+  /ecosystem/catalog/import/standards:
+    post:
+      tags: ["Ecosystem"]
+      summary: "Import MARC21_JSON or DUBLIN_CORE_XML bibliographic records"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              required: ["format", "payload"]
+              properties:
+                format:
+                  type: "string"
+                payload:
+                  type: "string"
+      responses:
+        "201":
+          description: "Import summary with imported/skipped counts"
+  /ecosystem/sip2/message:
+    post:
+      tags: ["Ecosystem"]
+      summary: "Process a 3M SIP2 self-check kiosk protocol message (93, 63, 11, 09, 17)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              required: ["message"]
+              properties:
+                message:
+                  type: "string"
+      responses:
+        "200":
+          description: "SIP2 formatted response with AY/AZ checksum"
+  /compliance/requests:
+    get:
+      tags: ["Compliance"]
+      summary: "List DPDP/GDPR data portability and erasure compliance requests"
+      responses:
+        "200":
+          description: "Compliance request ledger"
+  /compliance/members/{id}/export:
+    get:
+      tags: ["Compliance"]
+      summary: "Export portable DPDP/GDPR JSON bundle for a patron"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "Structured patron data bundle"
+  /compliance/members/{id}/anonymize:
+    post:
+      tags: ["Compliance"]
+      summary: "Anonymize patron PII after checking no active loans or unpaid fines remain"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        "200":
+          description: "Patron PII anonymized"
+        "409":
+          description: "Blocked by active loans or unpaid fines"
+  /ecosystem/search/smart:
+    get:
+      tags: ["Ecosystem"]
+      summary: "Typo-tolerant Damerau-Levenshtein catalog search"
+      security: []
+      parameters:
+        - name: "q"
+          in: "query"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "Ranked fuzzy matches with score and matched terms"
+  /ecosystem/ocr/isbn-parse:
+    post:
+      tags: ["Ecosystem"]
+      summary: "Extract and check-digit verify ISBN-10/13 values from raw OCR text"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              required: ["raw_text"]
+              properties:
+                raw_text:
+                  type: "string"
+      responses:
+        "200":
+          description: "Validated ISBNs and matching catalog books"
+  /ecosystem/forecasting/demand:
+    get:
+      tags: ["Ecosystem"]
+      summary: "Compute 90-day demand index and copy acquisition recommendations"
+      responses:
+        "200":
+          description: "Ranked demand forecast recommendations"
