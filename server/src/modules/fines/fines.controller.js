@@ -1,5 +1,8 @@
+const db = require("../../config/db");
 const finesService = require("./fines.service");
 const { sendSuccess } = require("../../utils/apiResponse");
+const { AppError } = require("../../middleware/errorHandler");
+const { isStaffRole, resolveMemberForUser } = require("../../utils/patronScope");
 
 const buildActor = (req) => ({
   id: req.user?.id ?? null,
@@ -10,7 +13,30 @@ const buildActor = (req) => ({
 
 exports.getFines = async (req, res, next) => {
   try {
-    const result = await finesService.listFines(req.query);
+    let query = req.query;
+    if (req.user && !isStaffRole(req.user.role)) {
+      const member = await resolveMemberForUser(req.user, { autoCreate: false });
+      if (!member) {
+        return sendSuccess(
+          res,
+          {
+            fines: [],
+            live_overdue_estimates: [],
+            summary: {
+              total_assessed_paise: 0,
+              total_paid_paise: 0,
+              total_waived_paise: 0,
+              total_outstanding_paise: 0,
+              estimated_accruing_paise: 0,
+            },
+            pagination: { page: 1, limit: 20, total: 0, totalPages: 1 },
+          },
+          200,
+        );
+      }
+      query = { ...req.query, member_id: member.id };
+    }
+    const result = await finesService.listFines(query);
     return sendSuccess(res, result, 200);
   } catch (err) {
     return next(err);
@@ -44,6 +70,18 @@ exports.collectPayment = async (req, res, next) => {
 
 exports.getPaymentReceiptPdf = async (req, res, next) => {
   try {
+    if (req.user && !isStaffRole(req.user.role)) {
+      const member = await resolveMemberForUser(req.user, { autoCreate: false });
+      const [[payment]] = await db.query(
+        "SELECT member_id FROM payments WHERE id = ? LIMIT 1",
+        [Number(req.params.id)]
+      );
+      if (payment && Number(payment.member_id) !== Number(member?.id)) {
+        throw new AppError("You can only download receipts for your own payments", 403, {
+          code: "FORBIDDEN",
+        });
+      }
+    }
     const { buffer, filename } = await finesService.generateReceiptPdf(
       req.params.id,
     );

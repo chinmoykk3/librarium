@@ -4,7 +4,7 @@ import { toast } from "react-toastify";
 
 import MainLayout from "../layouts/MainLayout";
 import { extractErrorMessage } from "../api/axios";
-import { getV1Members, getMembers } from "../services/memberService";
+import { getV1Members, getMembers, getMyMemberProfile } from "../services/memberService";
 import { getBooks } from "../services/bookService";
 import { useAuth } from "../context/AuthContext";
 import { getStoredUser, isAdminUser } from "../utils/roles";
@@ -61,10 +61,14 @@ function Events() {
         const [ev, rl, mem, bkRes] = await Promise.all([
           getEvents().catch(() => []),
           getReadingLists().catch(() => []),
-          getV1Members({ limit: 100 }).catch(async () => {
-            const legacy = await getMembers();
-            return legacy.data?.data ?? legacy.data ?? [];
-          }),
+          isAdmin
+            ? getV1Members({ limit: 100 }).catch(async () => {
+                const legacy = await getMembers();
+                return legacy.data?.data ?? legacy.data ?? [];
+              })
+            : getMyMemberProfile()
+                .then((me) => (me ? [me] : []))
+                .catch(() => []),
           getBooks().catch(() => ({ data: [] })),
         ]);
         if (!active) return;
@@ -84,7 +88,7 @@ function Events() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [isAdmin]);
 
   const handleCreateEvent = async (e) => {
     e.preventDefault();
@@ -102,13 +106,16 @@ function Events() {
   };
 
   const handleRsvp = async (eventId) => {
-    if (!rsvpMemberId) {
+    if (isAdmin && !rsvpMemberId) {
       toast.error("Select a patron for RSVP");
       return;
     }
     try {
-      const reg = await rsvpEvent(eventId, Number(rsvpMemberId));
-      toast.success(`Patron ${reg.status}`);
+      const reg = await rsvpEvent(
+        eventId,
+        rsvpMemberId ? Number(rsvpMemberId) : undefined
+      );
+      toast.success(isAdmin ? `Patron ${reg.status}` : `RSVP confirmed: ${reg.status}`);
       await reloadAll();
     } catch (err) {
       toast.error(extractErrorMessage(err, "RSVP failed"));
@@ -227,23 +234,25 @@ function Events() {
           )}
 
           <div className="space-y-4">
-            <div className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[6px] p-4 flex flex-wrap items-center gap-3">
-              <span className="text-[12px] font-medium text-[var(--text-secondary)]">
-                RSVP Patron Selector:
-              </span>
-              <select
-                value={rsvpMemberId}
-                onChange={(e) => setRsvpMemberId(e.target.value)}
-                className="h-9 flex-1 max-w-sm rounded-[4px] bg-[var(--bg-elevated)] border border-[var(--border-strong)] px-3 text-[13px]"
-              >
-                {members.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.member_code ? `[${m.member_code}] ` : ""}
-                    {m.full_name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {isAdmin && (
+              <div className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[6px] p-4 flex flex-wrap items-center gap-3">
+                <span className="text-[12px] font-medium text-[var(--text-secondary)]">
+                  RSVP Patron Selector:
+                </span>
+                <select
+                  value={rsvpMemberId}
+                  onChange={(e) => setRsvpMemberId(e.target.value)}
+                  className="h-9 flex-1 max-w-sm rounded-[4px] bg-[var(--bg-elevated)] border border-[var(--border-strong)] px-3 text-[13px]"
+                >
+                  {members.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.member_code ? `[${m.member_code}] ` : ""}
+                      {m.full_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             {events.length === 0 ? (
               <div className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[6px] p-10 text-center text-[13px] text-[var(--text-muted)]">
@@ -273,7 +282,7 @@ function Events() {
                     onClick={() => handleRsvp(ev.id)}
                     className="h-9 px-3.5 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-subtle)] text-[12px] font-medium cursor-pointer"
                   >
-                    Register Selected Patron
+                    {isAdmin ? "Register Selected Patron" : "RSVP for Event"}
                   </button>
                 </div>
               ))

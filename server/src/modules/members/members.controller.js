@@ -1,4 +1,5 @@
 const membersService = require("./members.service");
+const { resolveMemberForUser } = require("../../utils/patronScope");
 const {
   sendSuccess,
   sendPaginated,
@@ -43,6 +44,15 @@ exports.updateMembershipTier = async (req, res, next) => {
       getActor(req)
     );
     return sendSuccess(res, tier);
+  } catch (err) {
+    return next(err);
+  }
+};
+
+exports.getMyMemberProfile = async (req, res, next) => {
+  try {
+    const member = await resolveMemberForUser(req.user, { autoCreate: true });
+    return sendSuccess(res, member);
   } catch (err) {
     return next(err);
   }

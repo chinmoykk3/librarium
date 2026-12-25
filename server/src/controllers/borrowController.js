@@ -1,6 +1,7 @@
 const db = require("../config/db");
 const activityService = require("../services/activityService");
 const { AppError } = require("../middleware/errorHandler");
+const { isStaffRole, resolveMemberForUser } = require("../utils/patronScope");
 
 const DEFAULT_BORROW_DAYS = 7;
 const DEFAULT_MAX_BOOKS = 3;
@@ -81,6 +82,31 @@ const calculateLateDays = (borrow) => {
 // =============================
 exports.getBorrowings = async (req, res) => {
   try {
+    const isStaff = !req.user || isStaffRole(req.user.role);
+    if (!isStaff) {
+      const member = await resolveMemberForUser(req.user, { autoCreate: false });
+      if (!member) {
+        return res.json([]);
+      }
+      const [scoped] = await db.query(
+        `
+        SELECT
+          borrowings.*,
+          books.title,
+          members.full_name
+        FROM borrowings
+        JOIN books
+        ON borrowings.book_id = books.id
+        JOIN members
+        ON borrowings.member_id = members.id
+        WHERE borrowings.member_id = ?
+        ORDER BY borrowings.id DESC
+        `,
+        [member.id],
+      );
+      return res.json(scoped);
+    }
+
     const [borrowings] = await db.query(`
       SELECT
         borrowings.*,
@@ -94,7 +120,7 @@ exports.getBorrowings = async (req, res) => {
       ORDER BY borrowings.id DESC
     `);
 
-    res.json(borrowings);
+    return res.json(borrowings);
   } catch (err) {
     console.error(err);
 

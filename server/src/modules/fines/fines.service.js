@@ -269,12 +269,14 @@ exports.listFines = async ({
   const [[summaryRow]] = await db.query(
     `
     SELECT
-      COALESCE(SUM(assessed_paise), 0) AS total_assessed_paise,
-      COALESCE(SUM(paid_paise), 0) AS total_paid_paise,
-      COALESCE(SUM(waived_paise), 0) AS total_waived_paise,
-      COALESCE(SUM(GREATEST(assessed_paise - paid_paise - waived_paise, 0)), 0) AS total_outstanding_paise
-    FROM fines
+      COALESCE(SUM(f.assessed_paise), 0) AS total_assessed_paise,
+      COALESCE(SUM(f.paid_paise), 0) AS total_paid_paise,
+      COALESCE(SUM(f.waived_paise), 0) AS total_waived_paise,
+      COALESCE(SUM(GREATEST(f.assessed_paise - f.paid_paise - f.waived_paise, 0)), 0) AS total_outstanding_paise
+    FROM fines f
+    ${whereSql}
     `,
+    params,
   );
 
   const estimatedAccruingPaise = liveOverdueEstimates.reduce(

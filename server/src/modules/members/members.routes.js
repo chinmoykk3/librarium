@@ -25,6 +25,13 @@ router.patch(
   membersController.updateMembershipTier
 );
 
+// Self-service Patron Profile (must stay before /members/:id)
+router.get(
+  "/members/me",
+  authenticate,
+  membersController.getMyMemberProfile
+);
+
 // Identity Card Registry & Barcode Scanner Lookup (must stay before /members/:id)
 router.get(
   "/members/cards",

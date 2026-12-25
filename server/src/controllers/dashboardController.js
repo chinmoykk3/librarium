@@ -1,7 +1,13 @@
 const db = require("../config/db");
+const { isStaffRole, resolveMemberForUser } = require("../utils/patronScope");
 
 exports.getDashboard = async (req, res) => {
   try {
+    const isStaff = !req.user || isStaffRole(req.user.role);
+    const patronMember = !isStaff
+      ? await resolveMemberForUser(req.user, { autoCreate: false })
+      : null;
+
     // ===============================
     // Dashboard Statistics
     // ===============================
@@ -10,20 +16,44 @@ exports.getDashboard = async (req, res) => {
       "SELECT COUNT(*) AS totalBooks FROM books",
     );
 
-    const [[members]] = await db.query(
-      "SELECT COUNT(*) AS totalMembers FROM members",
-    );
+    let totalMembersCount = 0;
+    let issuedCount = 0;
+    let overdueCount = 0;
 
-    const [[issued]] = await db.query(
-      "SELECT COUNT(*) AS issuedBooks FROM borrowings WHERE status='Issued'",
-    );
-
-    const [[overdue]] = await db.query(`
-      SELECT COUNT(*) AS overdueBooks
-      FROM borrowings
-      WHERE status='Issued'
-      AND due_date < CURDATE()
-    `);
+    if (isStaff) {
+      const [[members]] = await db.query(
+        "SELECT COUNT(*) AS totalMembers FROM members",
+      );
+      const [[issued]] = await db.query(
+        "SELECT COUNT(*) AS issuedBooks FROM borrowings WHERE status='Issued'",
+      );
+      const [[overdue]] = await db.query(`
+        SELECT COUNT(*) AS overdueBooks
+        FROM borrowings
+        WHERE status='Issued'
+        AND due_date < CURDATE()
+      `);
+      totalMembersCount = members.totalMembers;
+      issuedCount = issued.issuedBooks;
+      overdueCount = overdue.overdueBooks;
+    } else if (patronMember) {
+      const [[issued]] = await db.query(
+        "SELECT COUNT(*) AS issuedBooks FROM borrowings WHERE member_id = ? AND status IN ('Issued','ISSUED','OVERDUE')",
+        [patronMember.id],
+      );
+      const [[overdue]] = await db.query(
+        `
+        SELECT COUNT(*) AS overdueBooks
+        FROM borrowings
+        WHERE member_id = ?
+        AND status IN ('Issued','ISSUED','OVERDUE')
+        AND due_date < CURDATE()
+        `,
+        [patronMember.id],
+      );
+      issuedCount = issued.issuedBooks;
+      overdueCount = overdue.overdueBooks;
+    }
 
     // ===============================
     // Recent Books
@@ -36,64 +66,61 @@ exports.getDashboard = async (req, res) => {
       LIMIT 5
     `);
 
-    // ===============================
-    // Recent Members
-    // ===============================
+    let recentMembers = [];
+    let recentBorrowings = [];
+    let overdueList = [];
 
-    const [recentMembers] = await db.query(`
-      SELECT full_name, membership_type
-      FROM members
-      ORDER BY id DESC
-      LIMIT 5
-    `);
+    if (isStaff) {
+      const [rm] = await db.query(`
+        SELECT full_name, membership_type
+        FROM members
+        ORDER BY id DESC
+        LIMIT 5
+      `);
+      recentMembers = rm;
 
-    // ===============================
-    // Recent Borrowings
-    // ===============================
+      const [rb] = await db.query(`
+        SELECT
+          books.title,
+          members.full_name,
+          borrowings.status
+        FROM borrowings
+        JOIN books
+          ON books.id = borrowings.book_id
+        JOIN members
+          ON members.id = borrowings.member_id
+        ORDER BY borrowings.id DESC
+        LIMIT 5
+      `);
+      recentBorrowings = rb;
 
-    const [recentBorrowings] = await db.query(`
+      const [ol] = await db.query(`
+        SELECT
+          books.title,
+          members.full_name,
+          DATEDIFF(CURDATE(), borrowings.due_date) AS overdueDays
+        FROM borrowings
+        JOIN books
+          ON books.id = borrowings.book_id
+        JOIN members
+          ON members.id = borrowings.member_id
+        WHERE borrowings.status='Issued'
+        AND borrowings.due_date < CURDATE()
+      `);
+      overdueList = ol;
+    }
+
+    const [mostBorrowedBooks] = await db.query(`
       SELECT
         books.title,
-        members.full_name,
-        borrowings.status
+        COUNT(borrowings.id) AS totalBorrowed
       FROM borrowings
       JOIN books
         ON books.id = borrowings.book_id
-      JOIN members
-        ON members.id = borrowings.member_id
-      ORDER BY borrowings.id DESC
+      GROUP BY books.id
+      ORDER BY totalBorrowed DESC
       LIMIT 5
     `);
-
-    const [mostBorrowedBooks] = await db.query(`
-  SELECT
-    books.title,
-    COUNT(borrowings.id) AS totalBorrowed
-  FROM borrowings
-  JOIN books
-    ON books.id = borrowings.book_id
-  GROUP BY books.id
-  ORDER BY totalBorrowed DESC
-  LIMIT 5
-`);
-
-    const [overdueList] = await db.query(`
-SELECT
-books.title,
-members.full_name,
-DATEDIFF(CURDATE(), borrowings.due_date) AS overdueDays
-
-FROM borrowings
-
-JOIN books
-ON books.id = borrowings.book_id
-
-JOIN members
-ON members.id = borrowings.member_id
-
-WHERE borrowings.status='Issued'
-AND borrowings.due_date < CURDATE()
-`);
     // ===============================
     // Monthly Borrowings
     // ===============================
@@ -127,9 +154,9 @@ AND borrowings.due_date < CURDATE()
 
     res.json({
       totalBooks: books.totalBooks,
-      totalMembers: members.totalMembers,
-      issuedBooks: issued.issuedBooks,
-      overdueBooks: overdue.overdueBooks,
+      totalMembers: totalMembersCount,
+      issuedBooks: issuedCount,
+      overdueBooks: overdueCount,
 
       recentBooks,
       recentMembers,

@@ -1,5 +1,6 @@
 const svc = require("./digital.service");
 const { sendSuccess } = require("../../utils/apiResponse");
+const { isStaffRole, resolveMemberForUser } = require("../../utils/patronScope");
 
 exports.getBookAssets = async (req, res, next) => {
   try { return sendSuccess(res, await svc.listBookAssets(req.params.id)); } catch (err) { return next(err); }
@@ -47,7 +48,16 @@ exports.createEvent = async (req, res, next) => {
   try { return sendSuccess(res, await svc.createEvent(req.body), 201); } catch (err) { return next(err); }
 };
 exports.rsvpEvent = async (req, res, next) => {
-  try { return sendSuccess(res, await svc.rsvpEvent(req.params.id, req.body), 201); } catch (err) { return next(err); }
+  try {
+    let payload = req.body;
+    if (req.user && !isStaffRole(req.user.role)) {
+      const member = await resolveMemberForUser(req.user, { autoCreate: true });
+      payload = { ...req.body, member_id: member.id };
+    }
+    return sendSuccess(res, await svc.rsvpEvent(req.params.id, payload), 201);
+  } catch (err) {
+    return next(err);
+  }
 };
 exports.getEventRegistrations = async (req, res, next) => {
   try { return sendSuccess(res, await svc.listEventRegistrations(req.params.id)); } catch (err) { return next(err); }

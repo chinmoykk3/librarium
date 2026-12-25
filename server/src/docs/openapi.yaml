@@ -528,6 +528,13 @@ paths:
       responses:
         "201":
           description: "Member created"
+  /members/me:
+    get:
+      tags: ["Members"]
+      summary: "Resolve or auto-create patron member record for the authenticated user"
+      responses:
+        "200":
+          description: "Authenticated patron member record"
   /members/{id}:
     get:
       tags: ["Members"]

@@ -61,6 +61,10 @@ async function listBookings(query = {}) {
     conditions.push("sb.space_id = ?");
     params.push(Number(query.space_id));
   }
+  if (query.member_id) {
+    conditions.push("sb.member_id = ?");
+    params.push(Number(query.member_id));
+  }
   const whereSql = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
   const [rows] = await db.query(
     `

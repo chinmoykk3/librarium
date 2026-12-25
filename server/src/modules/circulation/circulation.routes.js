@@ -76,17 +76,12 @@ const listReservationsQuerySchema = z.object({
   member_id: optionalPositiveInt,
 });
 
-const createReservationBodySchema = z
-  .object({
-    book_id: z.coerce.number().int().positive(),
-    member_id: optionalPositiveInt,
-    member_code: optionalNonEmptyString,
-    pickup_branch_id: optionalPositiveInt,
-  })
-  .refine((data) => Boolean(data.member_id || data.member_code), {
-    message: "member_id or member_code is required",
-    path: ["member_id"],
-  });
+const createReservationBodySchema = z.object({
+  book_id: z.coerce.number().int().positive(),
+  member_id: optionalPositiveInt,
+  member_code: optionalNonEmptyString,
+  pickup_branch_id: optionalPositiveInt,
+});
 
 const router = express.Router();
 

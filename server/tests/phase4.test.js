@@ -1000,3 +1000,63 @@ test("RBAC lockdown: STUDENT role is denied admin/staff permissions and search o
     db.query = origQuery;
   }
 });
+
+test("patronScope: resolves/links existing member by email, auto-creates student patron, and isolates Student views", async () => {
+  const patronScope = require("../src/utils/patronScope");
+  const { getDashboard } = require("../src/controllers/dashboardController");
+  const circulationController = require("../src/modules/circulation/circulation.controller");
+
+  const fakeConn = [];
+  const executor = {
+    query: async (sql, params = []) => {
+      fakeConn.push({ sql, params });
+      if (sql.includes("WHERE user_id = ?")) return [[]];
+      if (sql.includes("WHERE LOWER(email) = ?")) {
+        return [[{ id: 19, member_code: "LIB-2026-00019", full_name: "Demo Student", email: "student@librarium.edu", status: "ACTIVE", user_id: null }]];
+      }
+      return [{ affectedRows: 1 }];
+    },
+  };
+
+  const linked = await patronScope.resolveMemberForUser(
+    { id: 21, email: "student@librarium.edu", full_name: "Demo Student", role: "Student" },
+    { autoCreate: true, executor }
+  );
+  assert.equal(linked.id, 19);
+  assert.equal(linked.user_id, 21);
+  assert.ok(fakeConn.some((q) => q.sql.includes("UPDATE members SET user_id = ?")));
+
+  const origQuery = db.query;
+  db.query = async (sql) => {
+    if (sql.includes("WHERE user_id = ?")) return [[{ id: 19, member_code: "LIB-2026-00019", user_id: 21 }]];
+    if (sql.includes("FROM borrowings WHERE id = ?")) return [[{ member_id: 999 }]];
+    if (sql.includes("COUNT(*) AS totalBooks")) return [[{ totalBooks: 10 }]];
+    if (sql.includes("COUNT(*) AS issuedBooks")) return [[{ issuedBooks: 1 }]];
+    if (sql.includes("COUNT(*) AS overdueBooks")) return [[{ overdueBooks: 0 }]];
+    return [[]];
+  };
+
+  try {
+    let dashPayload = null;
+    await getDashboard(
+      { user: { id: 21, role: "Student" } },
+      { json: (d) => { dashPayload = d; }, status() { return this; } }
+    );
+    assert.equal(dashPayload.totalMembers, 0);
+    assert.deepEqual(dashPayload.recentMembers, []);
+    assert.deepEqual(dashPayload.recentBorrowings, []);
+    assert.deepEqual(dashPayload.overdueList, []);
+    assert.equal(dashPayload.issuedBooks, 1);
+
+    let renewErr = null;
+    await circulationController.renewBorrowing(
+      { params: { id: "55" }, user: { id: 21, role: "Student" }, ip: "127.0.0.1", id: "req-1" },
+      { status() { return this; }, json() { return this; } },
+      (err) => { renewErr = err; }
+    );
+    assert.equal(renewErr?.statusCode, 403);
+    assert.equal(renewErr?.code, "FORBIDDEN");
+  } finally {
+    db.query = origQuery;
+  }
+});

@@ -31,6 +31,7 @@ import {
   getBooks,
   getMembers,
 } from "../services/borrowService";
+import { getMyMemberProfile } from "../services/memberService";
 
 const CONDITION_OPTIONS = [
   { value: "GOOD", label: "GOOD — Standard serviceable condition" },
@@ -161,7 +162,11 @@ function Borrowings() {
         const [resRows, booksRes, membersRes] = await Promise.all([
           getReservations().catch(() => []),
           getBooks().catch(() => ({ data: [] })),
-          getMembers().catch(() => ({ data: [] })),
+          isAdmin
+            ? getMembers().catch(() => ({ data: [] }))
+            : getMyMemberProfile()
+                .then((me) => ({ data: me ? [me] : [] }))
+                .catch(() => ({ data: [] })),
         ]);
 
         if (!ignore) {
@@ -169,8 +174,15 @@ function Borrowings() {
           setReservations(Array.isArray(resRows) ? resRows : []);
           const bRows = booksRes.data?.data ?? booksRes.data ?? [];
           const mRows = membersRes.data?.data ?? membersRes.data ?? [];
+          const memberList = Array.isArray(mRows) ? mRows : [];
           setAllBooks(Array.isArray(bRows) ? bRows : []);
-          setAllMembers(Array.isArray(mRows) ? mRows : []);
+          setAllMembers(memberList);
+          if (!isAdmin && memberList[0]?.id) {
+            setHoldForm((prev) => ({
+              ...prev,
+              member_id: prev.member_id || memberList[0].id,
+            }));
+          }
         }
       } catch (err) {
         console.error(err);
@@ -181,7 +193,7 @@ function Borrowings() {
     return () => {
       ignore = true;
     };
-  }, []);
+  }, [isAdmin]);
 
   const handleOpenReturn = (borrowOrId) => {
     const target =
@@ -306,17 +318,24 @@ function Borrowings() {
 
   const handlePlaceHold = async (e) => {
     e.preventDefault();
-    if (!holdForm.member_id || !holdForm.book_id) {
-      toast.error("Select both a member and a book title");
+    const targetMemberId = holdForm.member_id || (!isAdmin ? allMembers[0]?.id : "");
+    if ((!targetMemberId && isAdmin) || !holdForm.book_id) {
+      toast.error(isAdmin ? "Select both a member and a book title" : "Select a book title");
       return;
     }
 
     try {
       setPlacingHold(true);
-      await createReservation(holdForm);
+      await createReservation({
+        book_id: holdForm.book_id,
+        ...(targetMemberId ? { member_id: targetMemberId } : {}),
+      });
       toast.success("Reservation added to waitlist queue");
       setHoldOpen(false);
-      setHoldForm({ member_id: "", book_id: "" });
+      setHoldForm({
+        member_id: !isAdmin && allMembers[0]?.id ? allMembers[0].id : "",
+        book_id: "",
+      });
       loadReservations();
     } catch (err) {
       toast.error(extractErrorMessage(err, "Unable to place reservation"));
@@ -649,26 +668,28 @@ function Borrowings() {
         onClose={() => setHoldOpen(false)}
       >
         <form onSubmit={handlePlaceHold} className="space-y-4">
-          <div>
-            <label className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1.5">
-              Patron
-            </label>
-            <Select
-              options={memberOptions}
-              value={
-                memberOptions.find((o) => o.value === holdForm.member_id) || null
-              }
-              onChange={(sel) =>
-                setHoldForm((prev) => ({
-                  ...prev,
-                  member_id: sel ? sel.value : "",
-                }))
-              }
-              placeholder="Select member..."
-              isClearable
-              styles={holdSelectStyles}
-            />
-          </div>
+          {isAdmin && (
+            <div>
+              <label className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1.5">
+                Patron
+              </label>
+              <Select
+                options={memberOptions}
+                value={
+                  memberOptions.find((o) => o.value === holdForm.member_id) || null
+                }
+                onChange={(sel) =>
+                  setHoldForm((prev) => ({
+                    ...prev,
+                    member_id: sel ? sel.value : "",
+                  }))
+                }
+                placeholder="Select member..."
+                isClearable
+                styles={holdSelectStyles}
+              />
+            </div>
+          )}
 
           <div>
             <label className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1.5">

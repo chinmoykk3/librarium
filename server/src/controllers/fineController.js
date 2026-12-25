@@ -1,6 +1,7 @@
 const db = require("../config/db");
 const activityService = require("../services/activityService");
 const { AppError } = require("../middleware/errorHandler");
+const { isStaffRole, resolveMemberForUser } = require("../utils/patronScope");
 
 const DEFAULT_FINE_PER_DAY = 5;
 
@@ -74,30 +75,68 @@ const computeLateDaysFallback = (dueDate, endDate = new Date()) => {
 exports.getFines = async (req, res) => {
   try {
     const finePerDay = await getFinePerDayValue(db);
+    const isStaff = !req.user || isStaffRole(req.user.role);
+    let memberScopeId = null;
 
-    const [rows] = await db.query(`
-      SELECT
-        borrowings.id,
-        books.title,
-        members.full_name,
-        borrowings.issue_date,
-        borrowings.due_date,
-        borrowings.return_date,
-        borrowings.status,
-        borrowings.fine,
-        borrowings.fine_paid,
-        CASE
-          WHEN borrowings.status = 'Returned'
-            THEN GREATEST(DATEDIFF(COALESCE(borrowings.return_date, borrowings.due_date), borrowings.due_date), 0)
-          ELSE GREATEST(DATEDIFF(CURDATE(), borrowings.due_date), 0)
-        END AS late_days
-      FROM borrowings
-      JOIN books
-      ON books.id = borrowings.book_id
-      JOIN members
-      ON members.id = borrowings.member_id
-      ORDER BY borrowings.id DESC
-    `);
+    if (!isStaff) {
+      const member = await resolveMemberForUser(req.user, { autoCreate: false });
+      if (!member) {
+        return res.json([]);
+      }
+      memberScopeId = member.id;
+    }
+
+    const [rows] = memberScopeId
+      ? await db.query(
+          `
+          SELECT
+            borrowings.id,
+            books.title,
+            members.full_name,
+            borrowings.issue_date,
+            borrowings.due_date,
+            borrowings.return_date,
+            borrowings.status,
+            borrowings.fine,
+            borrowings.fine_paid,
+            CASE
+              WHEN borrowings.status = 'Returned'
+                THEN GREATEST(DATEDIFF(COALESCE(borrowings.return_date, borrowings.due_date), borrowings.due_date), 0)
+              ELSE GREATEST(DATEDIFF(CURDATE(), borrowings.due_date), 0)
+            END AS late_days
+          FROM borrowings
+          JOIN books
+          ON books.id = borrowings.book_id
+          JOIN members
+          ON members.id = borrowings.member_id
+          WHERE borrowings.member_id = ?
+          ORDER BY borrowings.id DESC
+          `,
+          [memberScopeId],
+        )
+      : await db.query(`
+          SELECT
+            borrowings.id,
+            books.title,
+            members.full_name,
+            borrowings.issue_date,
+            borrowings.due_date,
+            borrowings.return_date,
+            borrowings.status,
+            borrowings.fine,
+            borrowings.fine_paid,
+            CASE
+              WHEN borrowings.status = 'Returned'
+                THEN GREATEST(DATEDIFF(COALESCE(borrowings.return_date, borrowings.due_date), borrowings.due_date), 0)
+              ELSE GREATEST(DATEDIFF(CURDATE(), borrowings.due_date), 0)
+            END AS late_days
+          FROM borrowings
+          JOIN books
+          ON books.id = borrowings.book_id
+          JOIN members
+          ON members.id = borrowings.member_id
+          ORDER BY borrowings.id DESC
+        `);
 
     const fines = rows.map((item) => {
       const isFrozen =

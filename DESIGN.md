@@ -192,12 +192,14 @@ All `rounded-full` badges across `Badge.jsx`, `BookTable.jsx`, `BorrowTable.jsx`
 
 - **Geometry:** Rectangular `rounded-[2px]`, `px-2 py-0.5`, `1px solid` semantic border, `11px` uppercase or title-case medium text (`font-medium tracking-[0.03em]`), paired with a `6px × 6px` square status marker (`rounded-[1px]`).
 - **Visual Example:**
+
   ```
   [ ■ Available ]   ->  border-[#065F46] bg-[#064E3B]/30 text-[#34D399] rounded-[2px]
   [ ■ Issued ]      ->  border-[#78350F] bg-[#451A03]/30 text-[#FBBF24] rounded-[2px]
   [ ■ Overdue ]     ->  border-[#7F1D1D] bg-[#450A0A]/30 text-[#F87171] rounded-[2px]
   [ ■ Fiction ]     ->  border-[#334155] bg-[#1E293B]    text-[#CBD5E1] rounded-[2px]
   ```
+
 - **Notification Count Badge (`Navbar.jsx`, `NotificationDropdown.jsx`):** Rectangular counter `rounded-[2px]`, `px-1.5 py-0.5`, `text-[11px] font-mono font-semibold bg-[#DC2626] text-white`—never a circular bubble.
 
 ### 7.2 Buttons (`Button.jsx`)

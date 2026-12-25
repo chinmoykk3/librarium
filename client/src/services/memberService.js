@@ -11,6 +11,11 @@ export const updateMember = (id, data) => api.put(`/members/${id}`, data);
 
 export const deleteMember = (id) => api.delete(`/members/${id}`);
 
+export const getMyMemberProfile = async () => {
+  const res = await v1Api.get("/members/me");
+  return unwrapData(res);
+};
+
 // Phase 1: Membership Tiers, Blocks & Official PDF Documents
 export const getV1Members = async (params = {}) => {
   const res = await v1Api.get("/members", { params });

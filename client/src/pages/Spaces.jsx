@@ -4,7 +4,7 @@ import { toast } from "react-toastify";
 
 import MainLayout from "../layouts/MainLayout";
 import { extractErrorMessage } from "../api/axios";
-import { getV1Members, getMembers } from "../services/memberService";
+import { getV1Members, getMembers, getMyMemberProfile } from "../services/memberService";
 import { useAuth } from "../context/AuthContext";
 import { getStoredUser, isAdminUser } from "../utils/roles";
 import {
@@ -64,11 +64,15 @@ function Spaces() {
           getSpaces().catch(() => []),
           getSpaceBookings().catch(() => []),
           getEquipment().catch(() => []),
-          getEquipmentLoans().catch(() => []),
-          getV1Members({ limit: 100 }).catch(async () => {
-            const legacy = await getMembers();
-            return legacy.data?.data ?? legacy.data ?? [];
-          }),
+          isAdmin ? getEquipmentLoans().catch(() => []) : Promise.resolve([]),
+          isAdmin
+            ? getV1Members({ limit: 100 }).catch(async () => {
+                const legacy = await getMembers();
+                return legacy.data?.data ?? legacy.data ?? [];
+              })
+            : getMyMemberProfile()
+                .then((me) => (me ? [me] : []))
+                .catch(() => []),
         ]);
         if (!active) return;
         const spList = Array.isArray(sp) ? sp : [];
@@ -99,7 +103,7 @@ function Spaces() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [isAdmin]);
 
   const handleBookSpace = async (e) => {
     e.preventDefault();
@@ -196,18 +200,20 @@ function Spaces() {
               ))}
             </select>
 
-            <select
-              value={bookingForm.member_id}
-              onChange={(e) => setBookingForm((p) => ({ ...p, member_id: e.target.value }))}
-              className="h-9 w-full rounded-[4px] bg-[var(--bg-elevated)] border border-[var(--border-strong)] px-3 text-[13px]"
-            >
-              {members.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.member_code ? `[${m.member_code}] ` : ""}
-                  {m.full_name}
-                </option>
-              ))}
-            </select>
+            {isAdmin && (
+              <select
+                value={bookingForm.member_id}
+                onChange={(e) => setBookingForm((p) => ({ ...p, member_id: e.target.value }))}
+                className="h-9 w-full rounded-[4px] bg-[var(--bg-elevated)] border border-[var(--border-strong)] px-3 text-[13px]"
+              >
+                {members.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.member_code ? `[${m.member_code}] ` : ""}
+                    {m.full_name}
+                  </option>
+                ))}
+              </select>
+            )}
 
             <input
               type="date"
