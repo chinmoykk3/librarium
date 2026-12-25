@@ -37,36 +37,36 @@ const capabilities = [
 
 function Login() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[var(--bg-canvas)] text-[var(--text-primary)] p-4 sm:p-6">
-      <div className="w-full max-w-[1040px] rounded-[6px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] overflow-hidden grid lg:grid-cols-2">
-        {/* Matte Archival Panel */}
+    <div className="min-h-screen flex items-center justify-center text-[var(--text-primary)] p-4 sm:p-8">
+      <div className="w-full max-w-[1060px] rounded-[24px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[var(--shadow-editorial)] overflow-hidden grid lg:grid-cols-2">
+        {/* Editorial Bento Left Panel */}
         <div
-          className="bg-[#F1F5F9] dark:bg-[#0E131B] border-b lg:border-b-0 lg:border-r border-[var(--border-hairline)] p-8 sm:p-12 flex flex-col justify-between"
+          className="bg-[#F2F0E8] dark:bg-[#0E131B] border-b lg:border-b-0 lg:border-r border-[var(--border-hairline)] p-8 sm:p-12 flex flex-col justify-between"
           style={{
             backgroundImage:
-              "linear-gradient(to right, rgba(148, 163, 184, 0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(148, 163, 184, 0.06) 1px, transparent 1px)",
-            backgroundSize: "32px 32px",
+              "radial-gradient(rgb(23 25 24 / 0.08) 1px, transparent 1px)",
+            backgroundSize: "20px 20px",
           }}
         >
           <div>
             <div className="inline-flex items-center gap-3">
-              <div className="w-10 h-10 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-surface)] flex items-center justify-center">
+              <div className="w-10 h-10 rounded-[12px] border border-[var(--border-strong)] bg-[var(--bg-surface)] flex items-center justify-center">
                 <LibrariumLogo
                   size={24}
-                  className="text-[#1D4ED8] dark:text-[#2563EB]"
+                  className="text-[#168344] dark:text-[#4BA774]"
                 />
               </div>
-              <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
-                Archive System
+              <span className="font-mono text-[12px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+                Archive Ledger · 2026
               </span>
             </div>
 
-            <h1 className="font-serif text-[32px] leading-[1.2] font-semibold tracking-tight text-[var(--text-primary)] mt-6">
+            <h1 className="font-head text-[clamp(2rem,4vw,2.75rem)] leading-[1.08] font-bold tracking-[-0.03em] text-[var(--text-primary)] mt-6">
               Librarium
             </h1>
 
-            <p className="text-[14px] leading-relaxed text-[var(--text-secondary)] mt-2 max-w-sm">
-              Institutional Library Operations &amp; Circulation Ledger
+            <p className="text-[14px] leading-relaxed text-[var(--text-secondary)] mt-2.5 max-w-sm">
+              Editorial Library Operations, Acquisitions &amp; Circulation Ledger
             </p>
           </div>
 

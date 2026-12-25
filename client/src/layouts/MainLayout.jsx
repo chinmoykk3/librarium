@@ -56,7 +56,7 @@ function MainLayout({ children }) {
   );
 
   return (
-    <div className="min-h-screen flex bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+    <div className="min-h-screen flex text-[var(--text-primary)]">
       <Sidebar
         isOpen={mobileNavOpen}
         onClose={() => setMobileNavOpen(false)}
@@ -66,7 +66,7 @@ function MainLayout({ children }) {
         <Navbar onMenuClick={() => setMobileNavOpen(true)} />
 
         {visibleAnnouncements.length > 0 && (
-          <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 pt-4 space-y-2 print:hidden">
+          <div className="w-full max-w-[1280px] mx-auto px-4 sm:px-8 pt-5 space-y-2 print:hidden">
             {visibleAnnouncements.map((item) => {
               const style = getAnnouncementStyles(item.severity || item.type);
               const Icon = style.icon;
@@ -105,7 +105,7 @@ function MainLayout({ children }) {
           </div>
         )}
 
-        <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-8 py-6">
+        <main className="flex-1 w-full max-w-[1280px] mx-auto px-4 sm:px-8 py-7">
           {children}
         </main>
 

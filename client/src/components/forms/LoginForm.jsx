@@ -160,10 +160,10 @@ function LoginForm() {
     <div className="w-full max-w-[380px]">
       <form onSubmit={submit}>
         <div className="mb-6">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
+          <p className="font-mono text-[12px] font-medium uppercase tracking-[0.12em] text-[var(--text-muted)]">
             {mfaRequired ? "Two-Factor Verification" : "Operational Access"}
           </p>
-          <h2 className="text-[24px] leading-[32px] font-semibold tracking-[-0.02em] text-[var(--text-primary)] mt-1">
+          <h2 className="font-head text-[26px] leading-[32px] font-bold tracking-[-0.02em] text-[var(--text-primary)] mt-1.5">
             {mfaRequired ? "2FA / TOTP Verification" : "Sign in to console"}
           </h2>
           <p className="text-[13px] text-[var(--text-secondary)] mt-1">
@@ -296,7 +296,7 @@ function LoginForm() {
         <button
           type="submit"
           disabled={loading}
-          className="mt-6 h-10 w-full rounded-[4px] bg-[#1D4ED8] dark:bg-[#2563EB] hover:bg-[#1E40AF] dark:hover:bg-[#1D4ED8] text-white text-[13px] font-medium transition-colors disabled:opacity-60 cursor-pointer"
+          className="mt-6 h-10 w-full rounded-[12px] bg-[#171918] hover:bg-[#2A2D2B] text-[#F7F7F3] dark:bg-[#F7F7F3] dark:hover:bg-[#E5E2D9] dark:text-[#171918] text-[13px] font-semibold transition-colors disabled:opacity-60 cursor-pointer"
         >
           {loading
             ? "Authenticating..."

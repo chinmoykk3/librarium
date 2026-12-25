@@ -148,6 +148,32 @@ exports.getDashboard = async (req, res) => {
       LIMIT 8;
     `);
 
+    const [dailyActivity] = patronMember
+      ? await db.query(
+          `
+          SELECT
+            DATE_FORMAT(DATE(issue_date), '%Y-%m-%d') AS date,
+            COUNT(*) AS count
+          FROM borrowings
+          WHERE member_id = ?
+            AND issue_date >= DATE_SUB(CURDATE(), INTERVAL 364 DAY)
+          GROUP BY DATE_FORMAT(DATE(issue_date), '%Y-%m-%d')
+          ORDER BY date ASC
+          `,
+          [patronMember.id],
+        )
+      : isStaff
+        ? await db.query(`
+            SELECT
+              DATE_FORMAT(DATE(issue_date), '%Y-%m-%d') AS date,
+              COUNT(*) AS count
+            FROM borrowings
+            WHERE issue_date >= DATE_SUB(CURDATE(), INTERVAL 364 DAY)
+            GROUP BY DATE_FORMAT(DATE(issue_date), '%Y-%m-%d')
+            ORDER BY date ASC
+          `)
+        : [[]];
+
     // ===============================
     // Response
     // ===============================
@@ -167,6 +193,7 @@ exports.getDashboard = async (req, res) => {
 
       monthlyBorrowings,
       booksByCategory,
+      dailyActivity,
     });
   } catch (err) {
     console.error(err);

@@ -4,12 +4,27 @@
 
 @theme {
   --font-sans: "IBM Plex Sans", "Inter", system-ui, -apple-system, sans-serif;
+  --font-head: "Space Grotesk", "IBM Plex Sans", "Inter", system-ui, sans-serif;
   --font-serif: "IBM Plex Serif", Georgia, serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 :root,
 .dark {
+  --ivory: #F7F7F3;
+  --white: #FFFFFF;
+  --ink: #171918;
+  --green: #168344;
+  --mint: #D0EBDD;
+  --grey: #E5E2D9;
+  --blue: #347FC1;
+  --blue-dark: #34789D;
+  --yellow: #F1DE56;
+  --amber: #B87919;
+  --radius-lg: 28px;
+  --radius-md: 20px;
+  --shadow-editorial: 0 12px 32px rgb(23 25 24 / 0.18);
+
   --bg-canvas: #0B0F14;
   --bg-surface: #11161D;
   --bg-elevated: #171E27;
@@ -25,17 +40,18 @@
 }
 
 .light {
-  --bg-canvas: #F8FAFC;
+  --bg-canvas: #F7F7F3;
   --bg-surface: #FFFFFF;
-  --bg-elevated: #F1F5F9;
-  --bg-subtle: #E2E8F0;
-  --border-hairline: #E2E8F0;
-  --border-strong: #CBD5E1;
-  --text-primary: #0F172A;
-  --text-secondary: #475569;
-  --text-muted: #64748B;
-  --accent-primary: #1D4ED8;
-  --accent-primary-hover: #1E40AF;
+  --bg-elevated: #F2F0E8;
+  --bg-subtle: #E5E2D9;
+  --border-hairline: #E5E2D9;
+  --border-strong: #CFCBC0;
+  --text-primary: #171918;
+  --text-secondary: #474A48;
+  --text-muted: #686B68;
+  --accent-primary: #168344;
+  --accent-primary-hover: #116A36;
+  --shadow-editorial: 0 12px 32px rgb(23 25 24 / 0.06);
   color-scheme: light;
 }
 
@@ -49,10 +65,44 @@ body,
 body {
   margin: 0;
   background-color: var(--bg-canvas);
+  background-image: radial-gradient(rgb(148 163 184 / 0.08) 1px, transparent 1px);
+  background-size: 20px 20px;
   color: var(--text-primary);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+.light body {
+  background-color: var(--ivory);
+  background-image: radial-gradient(rgb(23 25 24 / 0.075) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.035;
+  z-index: 9999;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.font-head {
+  font-family: var(--font-head);
+}
+
+.editorial-card {
+  border-radius: 20px;
+  box-shadow: var(--shadow-editorial);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .librarium-loader-bar,
+  .animate-pulse {
+    animation: none !important;
+  }
 }
 
 @layer utilities {

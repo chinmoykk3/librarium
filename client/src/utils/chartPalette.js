@@ -1,11 +1,11 @@
 export const CHART_PALETTE = [
-  "#2563EB", // Civic Blue (Primary series)
-  "#0F766E", // Archival Teal
-  "#D97706", // Ochre Amber
-  "#475569", // Slate
-  "#0284C7", // Steel Sky
-  "#15803D", // Forest Green
-  "#B91C1C", // Crimson (Alerts/Overdue)
+  "#168344", // Editorial Green (Activity & achievement)
+  "#347FC1", // Civic Blue
+  "#34789D", // Deep Blue
+  "#B87919", // Ochre Amber
+  "#F1DE56", // Editorial Yellow
+  "#4BA774", // Mid Mint
+  "#171918", // Ink
   "#64748B", // Muted Slate
 ];
 

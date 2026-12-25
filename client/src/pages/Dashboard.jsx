@@ -4,6 +4,7 @@ import MainLayout from "../layouts/MainLayout";
 
 import DashboardHeader from "../components/dashboard/DashboardHeader";
 import StatsGrid from "../components/dashboard/StatsGrid";
+import ActivityHeatmap from "../components/dashboard/ActivityHeatmap";
 import AnalyticsGrid from "../components/dashboard/AnalyticsGrid";
 import QuickActions from "../components/dashboard/QuickActions";
 import RecentBooks from "../components/dashboard/RecentBooks";
@@ -56,7 +57,9 @@ function Dashboard() {
     <MainLayout>
       <DashboardHeader />
 
-      <StatsGrid dashboard={dashboard} />
+      <StatsGrid dashboard={dashboard} isAdmin={isAdmin} />
+
+      <ActivityHeatmap data={dashboard.dailyActivity || []} isAdmin={isAdmin} />
 
       <AnalyticsGrid dashboard={dashboard} />
 
