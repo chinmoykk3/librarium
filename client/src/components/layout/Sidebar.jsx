@@ -76,10 +76,10 @@ function Sidebar({ isOpen = false, onClose }) {
 
   const renderGroup = (label, items) => (
     <div>
-      <p className="px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
+      <p className="px-3 mb-2 font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--text-muted)]">
         {label}
       </p>
-      <div className="space-y-0.5">
+      <div className="space-y-1">
         {items.map((item) => {
           const Icon = item.icon;
           return (
@@ -88,10 +88,10 @@ function Sidebar({ isOpen = false, onClose }) {
               to={item.path}
               onClick={() => onClose?.()}
               className={({ isActive }) =>
-                `flex items-center gap-3 px-3 py-2 rounded-[4px] text-[13px] font-medium border-l-2 transition-colors ${
+                `flex items-center gap-3 px-3 py-2 rounded-[10px] text-[13px] font-medium transition-colors ${
                   isActive
-                    ? "bg-[var(--bg-elevated)] text-[var(--text-primary)] border-[#2563EB]"
-                    : "border-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+                    ? "bg-[#171918] text-[#F7F7F3] dark:bg-[#F7F7F3] dark:text-[#171918]"
+                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
                 }`
               }
             >
@@ -115,7 +115,7 @@ function Sidebar({ isOpen = false, onClose }) {
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-[248px] shrink-0 bg-[var(--bg-surface)] text-[var(--text-primary)] border-r border-[var(--border-hairline)] flex flex-col transition-transform duration-200 lg:static lg:translate-x-0 print:hidden ${
+        className={`fixed inset-y-0 left-0 z-40 w-[252px] shrink-0 bg-[var(--bg-surface)] text-[var(--text-primary)] border-r border-[var(--border-hairline)] flex flex-col transition-transform duration-200 lg:static lg:translate-x-0 print:hidden ${
           isOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -123,14 +123,14 @@ function Sidebar({ isOpen = false, onClose }) {
           <div className="flex items-center gap-2.5 min-w-0">
             <LibrariumLogo
               size={24}
-              className="text-[#1D4ED8] dark:text-[#2563EB] shrink-0"
+              className="text-[#168344] dark:text-[#4BA774] shrink-0"
             />
             <div className="min-w-0">
-              <span className="block font-serif font-semibold tracking-tight text-[15px] leading-tight text-[var(--text-primary)]">
+              <span className="block font-head font-bold tracking-[-0.02em] text-[15px] leading-tight text-[var(--text-primary)]">
                 LIBRARIUM
               </span>
-              <span className="block text-[11px] leading-tight text-[var(--text-muted)]">
-                Operations Console
+              <span className="block font-mono text-[10px] uppercase tracking-[0.1em] leading-tight text-[var(--text-muted)]">
+                {isAdmin ? "Operations Console" : "Patron Portal"}
               </span>
             </div>
           </div>
@@ -151,11 +151,11 @@ function Sidebar({ isOpen = false, onClose }) {
         </nav>
 
         <div className="p-3 border-t border-[var(--border-hairline)] space-y-2 shrink-0">
-          <div className="px-3 py-2 rounded-[4px] bg-[var(--bg-elevated)] border border-[var(--border-hairline)] flex items-center justify-between gap-2">
+          <div className="px-3 py-2 rounded-[10px] bg-[var(--bg-elevated)] border border-[var(--border-hairline)] flex items-center justify-between gap-2">
             <span className="text-[12px] font-medium text-[var(--text-primary)] truncate">
               {displayName}
             </span>
-            <span className="rounded-[2px] px-1.5 py-0.5 border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[11px] font-medium tracking-[0.03em] text-[var(--text-secondary)] shrink-0">
+            <span className="rounded-[4px] px-1.5 py-0.5 border border-[var(--border-strong)] bg-[var(--bg-surface)] font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--text-secondary)] shrink-0">
               {roleLabel}
             </span>
           </div>

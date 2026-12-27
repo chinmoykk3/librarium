@@ -10,7 +10,7 @@ function BookCard({ book, onView, onEdit, onDelete, onQR }) {
   const isAvailable = Number(book.available) > 0;
 
   return (
-    <div className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[6px] overflow-hidden flex flex-col">
+    <div className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[20px] shadow-[var(--shadow-editorial)] overflow-hidden flex flex-col">
       {/* 3:4 Cover Frame */}
       <div className="aspect-[3/4] w-full bg-[var(--bg-canvas)] border-b border-[var(--border-hairline)] overflow-hidden flex items-center justify-center">
         {imageSrc && !imgFailed ? (
@@ -39,8 +39,8 @@ function BookCard({ book, onView, onEdit, onDelete, onQR }) {
           </span>
 
           {isAvailable ? (
-            <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D] dark:border-[#065F46] dark:bg-[#064E3B]/40 dark:text-[#34D399] px-2 py-0.5 text-[11px] font-medium tracking-[0.03em] shrink-0">
-              <span className="h-1.5 w-1.5 rounded-[1px] bg-[#15803D] dark:bg-[#34D399]" />
+            <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#B6DEC9] bg-[#D0EBDD] text-[#171918] dark:border-[#1E4D36] dark:bg-[#122C20] dark:text-[#8CCBA6] px-2 py-0.5 text-[11px] font-medium tracking-[0.03em] shrink-0">
+              <span className="h-1.5 w-1.5 rounded-[1px] bg-[#168344] dark:bg-[#4BA774]" />
               In Stock
             </span>
           ) : (

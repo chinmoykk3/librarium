@@ -88,14 +88,14 @@ function Opac() {
   };
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col">
+    <div className="min-h-screen text-[var(--text-primary)] flex flex-col">
       <header className="h-14 sticky top-0 z-20 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 sm:px-8 flex items-center justify-between gap-4">
         <div className="flex items-center gap-2.5 min-w-0">
           <LibrariumLogo
             size={22}
-            className="text-[#1D4ED8] dark:text-[#2563EB] shrink-0"
+            className="text-[#168344] dark:text-[#4BA774] shrink-0"
           />
-          <span className="font-serif font-semibold text-[15px] tracking-tight text-[var(--text-primary)]">
+          <span className="font-head font-bold text-[15px] tracking-[-0.02em] text-[var(--text-primary)]">
             LIBRARIUM
           </span>
           <span className="hidden sm:inline text-[var(--border-strong)]">/</span>
@@ -119,13 +119,13 @@ function Opac() {
       <main className="flex-1 w-full max-w-[1280px] mx-auto px-4 sm:px-8 py-8">
         <div className="pb-6 mb-6 border-b border-[var(--border-hairline)] flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
-            <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
+            <p className="font-mono text-[12px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
               Public Holdings Directory
             </p>
-            <h1 className="font-serif text-[26px] sm:text-[30px] leading-[1.2] font-semibold tracking-tight text-[var(--text-primary)] mt-1">
+            <h1 className="font-head text-[clamp(1.75rem,3.5vw,2.75rem)] leading-[1.08] font-bold tracking-[-0.03em] text-[var(--text-primary)] mt-1.5">
               Librarium Catalog Search
             </h1>
-            <p className="text-[13px] text-[var(--text-secondary)] mt-1">
+            <p className="text-[14px] text-[var(--text-secondary)] mt-1">
               Search institutional holdings, verify copy availability, and export bibliographic citations.
             </p>
           </div>
@@ -138,7 +138,7 @@ function Opac() {
         {/* Search & Filter Toolbar */}
         <form
           onSubmit={handleSearchSubmit}
-          className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[6px] p-4 mb-6 flex flex-wrap items-center gap-3"
+          className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[20px] shadow-[var(--shadow-editorial)] p-4 sm:p-5 mb-6 flex flex-wrap items-center gap-3"
         >
           <div className="relative flex-1 min-w-[240px]">
             <TbSearch
@@ -188,7 +188,7 @@ function Opac() {
 
           <button
             type="submit"
-            className="h-9 px-4 rounded-[4px] bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] text-white text-[13px] font-medium transition-colors cursor-pointer"
+            className="h-9 px-5 rounded-[12px] bg-[#171918] hover:bg-[#2A2D2B] text-[#F7F7F3] dark:bg-[#F7F7F3] dark:hover:bg-[#E5E2D9] dark:text-[#171918] text-[13px] font-semibold transition-colors cursor-pointer"
           >
             Search
           </button>
@@ -251,7 +251,7 @@ function Opac() {
               return (
                 <article
                   key={recordKey}
-                  className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[6px] p-4 flex flex-col justify-between gap-4 hover:border-[var(--border-strong)] transition-colors"
+                  className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[20px] shadow-[var(--shadow-editorial)] p-5 flex flex-col justify-between gap-4 hover:border-[var(--border-strong)] transition-colors"
                 >
                   <div className="flex gap-4 min-w-0">
                     <div className="w-16 h-24 shrink-0 rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] overflow-hidden flex items-center justify-center">
@@ -279,8 +279,8 @@ function Opac() {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2 mb-1.5">
                         {isAvailable ? (
-                          <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#BBF7D0] dark:border-[#065F46] bg-[#F0FDF4] dark:bg-[#064E3B]/40 px-2 py-0.5 text-[11px] font-medium text-[#15803D] dark:text-[#34D399]">
-                            <span className="h-1.5 w-1.5 rounded-[1px] bg-[#15803D] dark:bg-[#34D399]" />
+                          <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#B6DEC9] dark:border-[#1E4D36] bg-[#D0EBDD] dark:bg-[#122C20] px-2.5 py-0.5 text-[11px] font-medium text-[#171918] dark:text-[#8CCBA6]">
+                            <span className="h-1.5 w-1.5 rounded-[1px] bg-[#168344] dark:bg-[#4BA774]" />
                             Available
                           </span>
                         ) : (

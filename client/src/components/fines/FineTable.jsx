@@ -128,10 +128,10 @@ function FineTable({
   };
 
   return (
-    <div className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[6px] overflow-x-auto">
+    <div className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[20px] shadow-[var(--shadow-editorial)] overflow-x-auto">
       <table className="w-full text-left border-collapse">
         <thead className="bg-[var(--bg-elevated)] border-b border-[var(--border-hairline)]">
-          <tr className="h-10 text-[11px] uppercase tracking-[0.06em] font-semibold text-[var(--text-secondary)]">
+          <tr className="h-11 font-mono text-[11px] uppercase tracking-[0.1em] font-medium text-[var(--text-secondary)]">
             <th className="px-4 py-2.5">Book Title &amp; Type</th>
             <th className="px-4 py-2.5">Member</th>
             <th className="px-4 py-2.5 text-center">Late Days</th>
@@ -149,7 +149,7 @@ function FineTable({
                 colSpan="7"
                 className="text-center py-12 px-4 text-[14px] text-[var(--text-muted)]"
               >
-                No fine assessments found.
+                No fine assessments found. Settled receipts and overdue penalties will appear here.
               </td>
             </tr>
           ) : (

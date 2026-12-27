@@ -262,9 +262,12 @@ function Fines() {
 
   return (
     <MainLayout>
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+      <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-[24px] leading-[32px] font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
+          <span className="block font-mono text-[12px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+            Settlement Ledger
+          </span>
+          <h1 className="font-head text-[clamp(1.6rem,3vw,2.25rem)] leading-[1.1] font-bold tracking-[-0.03em] text-[var(--text-primary)] mt-1">
             Fine Ledger
           </h1>
           <p className="text-[13px] text-[var(--text-secondary)] mt-1">

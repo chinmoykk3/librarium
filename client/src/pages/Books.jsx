@@ -255,9 +255,12 @@ function Books() {
   return (
     <MainLayout>
       {/* Header & View Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+      <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-[24px] leading-[32px] font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
+          <span className="block font-mono text-[12px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+            Catalog Registry
+          </span>
+          <h1 className="font-head text-[clamp(1.6rem,3vw,2.25rem)] leading-[1.1] font-bold tracking-[-0.03em] text-[var(--text-primary)] mt-1">
             Catalog Holdings
           </h1>
           <p className="text-[13px] text-[var(--text-secondary)] mt-1">
@@ -344,17 +347,17 @@ function Books() {
           </button>
 
           {isAdmin && (
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedBook(null);
-                setOpen(true);
-              }}
-              className="h-9 px-4 rounded-[4px] bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] text-white text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <TbPlus size={16} strokeWidth={1.6} />
-              <span>Add Book</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedBook(null);
+                  setOpen(true);
+                }}
+                className="h-9 px-4 rounded-[12px] bg-[#171918] hover:bg-[#2A2D2B] text-[#F7F7F3] dark:bg-[#F7F7F3] dark:hover:bg-[#E5E2D9] dark:text-[#171918] text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <TbPlus size={16} strokeWidth={1.6} />
+                <span>Add Book</span>
+              </button>
           )}
         </div>
       </div>

@@ -218,7 +218,7 @@ function Navbar({ onMenuClick }) {
                 ? "Search catalog, members, borrowings..."
                 : "Search catalog holdings..."
             }
-            className="h-9 w-full rounded-[4px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB] outline-none pl-9 pr-14 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors"
+            className="h-9 w-full rounded-[10px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] focus:border-[#171918] dark:focus:border-[#4BA774] outline-none pl-9 pr-14 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors"
           />
 
           <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-[2px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] font-mono text-[11px] leading-none text-[var(--text-muted)]">

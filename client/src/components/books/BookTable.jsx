@@ -27,10 +27,10 @@ function BookCoverThumb({ image, title }) {
 
 function BookTable({ books, onEdit, onDelete, onView, onQR }) {
   return (
-    <div className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[6px] overflow-x-auto">
+    <div className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[20px] shadow-[var(--shadow-editorial)] overflow-x-auto">
       <table className="w-full text-left border-collapse">
         <thead className="bg-[var(--bg-elevated)] border-b border-[var(--border-hairline)]">
-          <tr className="h-10 text-[11px] uppercase tracking-[0.06em] font-semibold text-[var(--text-secondary)]">
+          <tr className="h-11 font-mono text-[11px] uppercase tracking-[0.1em] font-medium text-[var(--text-secondary)]">
             <th className="px-4 py-2.5 w-16">Cover</th>
             <th className="px-4 py-2.5">Title & Author</th>
             <th className="px-4 py-2.5">Category</th>
@@ -49,7 +49,7 @@ function BookTable({ books, onEdit, onDelete, onView, onQR }) {
                 colSpan="8"
                 className="text-center py-12 px-4 text-[14px] text-[var(--text-muted)]"
               >
-                No catalog holdings match the current filter.
+                No catalog holdings match the current filter. Try clearing search terms or switching category.
               </td>
             </tr>
           ) : (
@@ -94,8 +94,8 @@ function BookTable({ books, onEdit, onDelete, onView, onQR }) {
 
                   <td className="px-4 py-3 text-center">
                     {isAvailable ? (
-                      <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D] dark:border-[#065F46] dark:bg-[#064E3B]/40 dark:text-[#34D399] px-2 py-0.5 text-[11px] font-medium tracking-[0.03em]">
-                        <span className="h-1.5 w-1.5 rounded-[1px] bg-[#15803D] dark:bg-[#34D399]" />
+                      <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#B6DEC9] bg-[#D0EBDD] text-[#171918] dark:border-[#1E4D36] dark:bg-[#122C20] dark:text-[#8CCBA6] px-2.5 py-0.5 text-[11px] font-medium tracking-[0.03em]">
+                        <span className="h-1.5 w-1.5 rounded-[1px] bg-[#168344] dark:bg-[#4BA774]" />
                         Available
                       </span>
                     ) : (
